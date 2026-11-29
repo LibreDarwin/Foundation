@@ -17,6 +17,8 @@
 
 @class NSData, NSURL;
 
+FOUNDATION_EXPORT NSString *const NSRegistrationDomain;
+
 @interface NSUserDefaults : NSObject
 
 + (NSUserDefaults *)standardUserDefaults;

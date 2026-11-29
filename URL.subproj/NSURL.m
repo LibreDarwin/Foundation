@@ -21,6 +21,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+NSString *const NSURLFileScheme = @"file";
 NSString *const NSURLNameKey = @"NSURLNameKey";
 NSString *const NSURLLocalizedNameKey = @"NSURLLocalizedNameKey";
 NSString *const NSURLIsRegularFileKey = @"NSURLIsRegularFileKey";

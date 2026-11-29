@@ -20,6 +20,8 @@
 @class NSNumber;
 @class NSURL;
 
+FOUNDATION_EXPORT NSString *const NSURLFileScheme;
+
 NS_ASSUME_NONNULL_BEGIN
 
 /* The resource keys this port actually answers.  Apple's full key list also
