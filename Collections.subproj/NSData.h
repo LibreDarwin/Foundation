@@ -13,6 +13,8 @@
 #import <Foundation/NSObjCRuntime.h>
 #import <Foundation/NSRange.h>
 
+@class NSString, NSURL, NSError;
+
 @interface NSData : NSObject
 
 /* CoreFoundation owns the data behind this Foundation type on a host that
@@ -27,6 +29,13 @@
                              length:(NSUInteger)length
                        freeWhenDone:(BOOL)freeWhenDone;
 + (instancetype)dataWithData:(NSData *)data;
++ (instancetype)dataWithContentsOfFile:(NSString *)path;
++ (instancetype)dataWithContentsOfFile:(NSString *)path
+                               options:(NSUInteger)options
+                                 error:(NSError **)error;
++ (instancetype)dataWithContentsOfURL:(NSURL *)url
+                             options:(NSUInteger)options
+                               error:(NSError **)error;
 
 - (instancetype)init;
 - (instancetype)initWithBytes:(const void *)bytes length:(NSUInteger)length;
@@ -42,6 +51,13 @@
 - (void)getBytes:(void *)buffer range:(NSRange)range;
 - (NSData *)subdataWithRange:(NSRange)range;
 - (BOOL)isEqualToData:(NSData *)other;
+- (BOOL)writeToFile:(NSString *)path atomically:(BOOL)useAuxiliaryFile;
+- (BOOL)writeToFile:(NSString *)path
+            options:(NSUInteger)options
+              error:(NSError **)error;
+- (BOOL)writeToURL:(NSURL *)url
+           options:(NSUInteger)options
+             error:(NSError **)error;
 
 @end
 

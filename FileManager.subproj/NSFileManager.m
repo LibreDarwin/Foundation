@@ -14,6 +14,7 @@
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSPathUtilities.h>
 #import <Foundation/NSString.h>
+#import <Foundation/NSURL.h>
 #include <CoreFoundation/CFString.h>
 #include <dirent.h>
 #include <errno.h>
@@ -213,6 +214,43 @@ static void _setPOSIXError(NSError **error) {
         if (createIntermediates && errno == EEXIST) {
             return YES;
         }
+        _setPOSIXError(error);
+        return NO;
+    }
+    return YES;
+}
+
+- (BOOL)createDirectoryAtURL:(NSURL *)url
+withIntermediateDirectories:(BOOL)createIntermediates
+                  attributes:(NSDictionary *)attributes
+                       error:(NSError **)error {
+    if (url == nil) {
+        if (error != NULL) {
+            *error = nil;
+        }
+        return NO;
+    }
+    return [self createDirectoryAtPath:[url path]
+          withIntermediateDirectories:createIntermediates
+                           attributes:attributes
+                                error:error];
+}
+
+- (BOOL)createSymbolicLinkAtURL:(NSURL *)url
+             withDestinationURL:(NSURL *)destinationURL
+                          error:(NSError **)error {
+    char path[PATH_MAX];
+    char destination[PATH_MAX];
+
+    if (url == nil || destinationURL == nil ||
+        !_fsPath([url path], path, sizeof(path)) ||
+        !_fsPath([destinationURL path], destination, sizeof(destination))) {
+        if (error != NULL) {
+            *error = nil;
+        }
+        return NO;
+    }
+    if (symlink(destination, path) != 0) {
         _setPOSIXError(error);
         return NO;
     }

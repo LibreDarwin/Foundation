@@ -33,6 +33,21 @@
 CC = ${MAKE_CC}
 RN  = /Users/sunneva/xnuports-root/devel/xcode-tools/build/release/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.Internal.sdk
 
+ARCH =
+ARCH_FLAGS_ =
+ARCH_FLAGS_arm64 = -arch arm64
+ARCH_FLAGS_x86_64 = -arch x86_64
+ARCH_FLAGS = ${ARCH_FLAGS_${ARCH}}
+UNIVERSAL_ARCHS = arm64 x86_64
+
+# The Internal SDK's libobjc omits the x86_64 *_stret entry points.  Take the
+# host SDK's libobjc for that slice while keeping the Internal SDK's libSystem
+# first in the search path; arm64 and the single-arch default keep -lobjc.
+LIBOBJC_ = -lobjc
+LIBOBJC_arm64 = -lobjc
+LIBOBJC_x86_64 = ${ICU_STUB_SDK}/usr/lib/libobjc.tbd
+LIBOBJC = ${LIBOBJC_${ARCH}}
+
 # ---- requested build configuration: release (default) or debug ----
 CONFIG ?= release
 
@@ -73,7 +88,7 @@ DYLIB  = ${FW}/Versions/A/Foundation
 # the SDK's CF headers so the LibreDarwin tree wins the include; the -I for
 # the CoreFoundation PrivateHeaders dir is inert when that dir is absent.
 CFLAGS  = -fobjc-arc -fblocks -fobjc-runtime=macosx \
-          -fno-autolink \
+          ${ARCH_FLAGS} -fno-autolink \
           -isysroot ${RN} \
           -DNSBUILDINGFOUNDATION \
           -I local/include \
@@ -98,12 +113,12 @@ CFLAGS  = -fobjc-arc -fblocks -fobjc-runtime=macosx \
 # the .tbd records only the install name /usr/lib/libicucore.A.dylib, so the
 # resulting LC_LOAD_DYLIB is identical to Apple's Foundation.
 ICU_STUB_SDK = /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
-LDFLAGS = -dynamiclib -fno-autolink -isysroot ${RN} \
+LDFLAGS = -dynamiclib ${ARCH_FLAGS} -fno-autolink -isysroot ${RN} \
           -F${RN}/System/Library/Frameworks -framework CoreFoundation \
-          -L${ICU_STUB_SDK}/usr/lib -lobjc -licucore \
+          -L${RN}/usr/lib -L${ICU_STUB_SDK}/usr/lib ${LIBOBJC} -licucore \
           -install_name @rpath/Foundation.framework/Versions/A/Foundation
 
-.PHONY: all build debug release verify umbrella pairing-instrument pairing-sweep behavior-gate config-check clean gitignore xcodeproj
+.PHONY: all build build-one universal debug release verify umbrella pairing-instrument pairing-sweep behavior-gate config-check clean gitignore xcodeproj
 
 all: build verify
 
@@ -334,7 +349,29 @@ build/gen/Foundation/Foundation.h: pairing-instrument pairing-sweep
 #  there too (bmake .for loop in Makefile, GNU pattern rule in
 #  GNUmakefile).
 # =====================================================================
-build: ${DYLIB}
+build: universal
+
+build-one: ${DYLIB}
+
+universal:
+	@rm -rf build/${CONFIG}-arm64 build/${CONFIG}-x86_64 build/${CONFIG}/Foundation.framework
+	@for arch in ${UNIVERSAL_ARCHS}; do \
+	  ${MAKE} CONFIG=${CONFIG}-$${arch} ARCH=$${arch} build-one || exit 1; \
+	done
+	@mkdir -p build/${CONFIG}/Foundation.framework/Versions/A/Headers \
+	  build/${CONFIG}/Foundation.framework/Versions/A/Resources
+	@cp -R build/${CONFIG}-arm64/Foundation.framework/Versions/A/Headers/. \
+	  build/${CONFIG}/Foundation.framework/Versions/A/Headers/
+	@cp build/${CONFIG}-arm64/Foundation.framework/Versions/A/Resources/Info.plist \
+	  build/${CONFIG}/Foundation.framework/Versions/A/Resources/
+	@lipo -create \
+	  build/${CONFIG}-arm64/Foundation.framework/Versions/A/Foundation \
+	  build/${CONFIG}-x86_64/Foundation.framework/Versions/A/Foundation \
+	  -output build/${CONFIG}/Foundation.framework/Versions/A/Foundation
+	@ln -sfn A build/${CONFIG}/Foundation.framework/Versions/Current
+	@ln -sfn Versions/Current/Foundation build/${CONFIG}/Foundation.framework/Foundation
+	@ln -sfn Versions/Current/Headers build/${CONFIG}/Foundation.framework/Headers
+	@ln -sfn Versions/Current/Resources build/${CONFIG}/Foundation.framework/Resources
 
 ${DYLIB}: ${OBJECTS}
 	@mkdir -p $(@D) ${FW}/Versions/A/Headers ${FW}/Versions/A/Resources

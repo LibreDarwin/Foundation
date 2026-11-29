@@ -15,7 +15,7 @@
 #import <Foundation/NSArray.h>
 #import <Foundation/NSString.h>
 
-@class NSData, NSDictionary, NSError;
+@class NSData, NSDictionary, NSError, NSURL;
 
 FOUNDATION_EXPORT NSString *const NSFileSize;
 FOUNDATION_EXPORT NSString *const NSFileType;
@@ -45,6 +45,13 @@ FOUNDATION_EXPORT NSString *const NSFileTypeUnknown;
   withIntermediateDirectories:(BOOL)createIntermediates
                    attributes:(NSDictionary *)attributes
                         error:(NSError **)error;
+- (BOOL)createDirectoryAtURL:(NSURL *)url
+withIntermediateDirectories:(BOOL)createIntermediates
+                  attributes:(NSDictionary *)attributes
+                       error:(NSError **)error;
+- (BOOL)createSymbolicLinkAtURL:(NSURL *)url
+             withDestinationURL:(NSURL *)destinationURL
+                          error:(NSError **)error;
 - (BOOL)removeItemAtPath:(NSString *)path error:(NSError **)error;
 
 - (NSString *)currentDirectoryPath;

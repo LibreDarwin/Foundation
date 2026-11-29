@@ -84,6 +84,8 @@ typedef NS_OPTIONS(NSUInteger, NSStringCompareOptions) {
                      encoding:(NSStringEncoding)encoding;
 
 - (NSData *)dataUsingEncoding:(NSStringEncoding)encoding;
+- (NSData *)dataUsingEncoding:(NSStringEncoding)encoding
+        allowLossyConversion:(BOOL)allowLossyConversion;
 
 - (NSUInteger)length;
 - (unichar)characterAtIndex:(NSUInteger)index;
@@ -127,6 +129,7 @@ typedef NS_OPTIONS(NSUInteger, NSStringCompareOptions) {
 - (NSArray *)componentsSeparatedByString:(NSString *)separator;
 - (NSString *)substringFromIndex:(NSUInteger)from;
 - (NSString *)substringToIndex:(NSUInteger)to;
+- (NSString *)lastPathComponent;
 
 /* The two legacy percent-escape selectors bridge to the CFURL percent
  * creators. Deprecated in Apple's API surface; kept for parity. */

@@ -18,23 +18,24 @@
 #include <objc/runtime.h>
 
 /*
- * AArch64 register/stack call shim.  NSInvocation cannot use the
- * GNU-runtime objc_msgSendv (not present in Apple's libobjc), and
- * __builtin_apply/__builtin_apply_args are unavailable on arm64 clang.
- * So we marshal the arguments ourselves and make the call from a small
- * assembly trampoline.
+ * Register/stack call shim.  NSInvocation cannot use the GNU-runtime
+ * objc_msgSendv (not present in Apple's libobjc), and
+ * __builtin_apply/__builtin_apply_args are unavailable on clang.  So we
+ * marshal the arguments ourselves and make the call from a small assembly
+ * trampoline.
  *
  *   void NSInvocationPerformCall(void *fn,
- *                                const uint64_t gp[8],   // x0..x7
- *                                const double   fp[8],   // d0..d7
+ *                                const uint64_t gp[8],   // x0..x7 / rdi..r9
+ *                                const double   fp[8],   // d0..d7 / xmm0..7
  *                                const void    *stack,   // spilled args
  *                                size_t         stackSize,
- *                                void          *result); // [0]=x0 [8]=d0
+ *                                void          *result); // [0]=int [8]=fp
  */
 extern void NSInvocationPerformCall(void *fn, const uint64_t gp[8],
                                     const double fp[8], const void *stack,
                                     size_t stackSize, void *result);
 
+#if defined(__arm64__)
 __asm__(
 ".text\n"
 ".p2align 2\n"
@@ -84,6 +85,68 @@ __asm__(
 "    ldp x29, x30, [sp], #16\n"
 "    ret\n"
 );
+#elif defined(__x86_64__)
+__asm__(
+".text\n"
+".p2align 4\n"
+".globl _NSInvocationPerformCall\n"
+"_NSInvocationPerformCall:\n"
+"    pushq %rbp\n"
+"    movq %rsp, %rbp\n"
+"    pushq %rbx\n"
+"    pushq %r12\n"
+"    pushq %r13\n"
+"    pushq %r14\n"
+"    pushq %r15\n"
+"    movq %rdi, %r11\n"      // fn
+"    movq %rsi, %r12\n"      // gp array
+"    movq %rdx, %r13\n"      // fp array
+"    movq %rcx, %r14\n"      // spilled args
+"    movq %r8, %r15\n"       // spilled size
+"    movq %r9, %rbx\n"       // result
+"    movq %r15, %rax\n"
+"    addq $23, %rax\n"       // gp[6..7] + 16-byte alignment
+"    andq $-16, %rax\n"
+"    subq %rax, %rsp\n"
+"    movq 48(%r12), %rax\n"  // gp[6] follows the six register arguments
+"    movq %rax, 0(%rsp)\n"
+"    movq 56(%r12), %rax\n"  // gp[7]
+"    movq %rax, 8(%rsp)\n"
+"    testq %r15, %r15\n"
+"    jz 1f\n"
+"    leaq 16(%rsp), %rdi\n"
+"    movq %r14, %rsi\n"
+"    movq %r15, %rcx\n"
+"    rep movsb\n"
+"1:\n"
+"    movsd 0(%r13), %xmm0\n"
+"    movsd 8(%r13), %xmm1\n"
+"    movsd 16(%r13), %xmm2\n"
+"    movsd 24(%r13), %xmm3\n"
+"    movsd 32(%r13), %xmm4\n"
+"    movsd 40(%r13), %xmm5\n"
+"    movsd 48(%r13), %xmm6\n"
+"    movsd 56(%r13), %xmm7\n"
+"    movq 0(%r12), %rdi\n"
+"    movq 8(%r12), %rsi\n"
+"    movq 16(%r12), %rdx\n"
+"    movq 24(%r12), %rcx\n"
+"    movq 32(%r12), %r8\n"
+"    movq 40(%r12), %r9\n"
+"    movl $8, %eax\n"        // all eight vector registers are live
+"    call *%r11\n"
+"    movq %rax, 0(%rbx)\n"
+"    movsd %xmm0, 8(%rbx)\n"
+"    movq %rbp, %rsp\n"
+"    popq %r15\n"
+"    popq %r14\n"
+"    popq %r13\n"
+"    popq %r12\n"
+"    popq %rbx\n"
+"    popq %rbp\n"
+"    ret\n"
+);
+#endif
 
 /* Frame layout constants, mirroring NSMethodSignature.m. */
 #define NSFRAME_GP_LIMIT 0x40
@@ -94,11 +157,16 @@ __asm__(
 #define NSINVOCATION_MAGIC 0x29332568u
 
 static uint64_t NSPACGA(uint64_t modifier, uint64_t data) {
+#if defined(__arm64__)
     uint64_t result;
 
     __asm__ volatile("pacga %0, %1, %2" : "=r"(result) : "r"(modifier), "r"(data));
 
     return result;
+#else
+    (void)modifier;
+    return data;
+#endif
 }
 
 @interface NSInvocation (LibreDarwinPrivate)

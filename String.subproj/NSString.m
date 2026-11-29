@@ -238,6 +238,19 @@ __NSStringRaiseNil(NSString *method)
     return (__bridge NSData *)CFAutorelease(result);
 }
 
+- (NSData *)dataUsingEncoding:(NSStringEncoding)encoding
+        allowLossyConversion:(BOOL)allowLossyConversion {
+    UInt8 lossByte = allowLossyConversion ? '?' : 0;
+    CFDataRef result = CFStringCreateExternalRepresentation(kCFAllocatorDefault,
+                                                            (CFStringRef)self,
+                                                            __NSStringCFEncoding(encoding),
+                                                            lossByte);
+    if (result == NULL) {
+        return nil;
+    }
+    return (__bridge NSData *)CFAutorelease(result);
+}
+
 - (BOOL)isEqualToString:(NSString *)aString {
     if (aString == nil) {
         return NO;

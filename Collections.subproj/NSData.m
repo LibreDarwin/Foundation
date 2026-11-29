@@ -26,10 +26,14 @@
  */
 
 #import <Foundation/NSData.h>
+#import <Foundation/NSURL.h>
 #include <CoreFoundation/CFData.h>
+#include <CoreFoundation/CFString.h>
 #include <CoreFoundation/ForFoundationOnly.h>
 #include <objc/runtime.h>
+#include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 @interface NSCFData : NSMutableData
 @end
@@ -44,6 +48,63 @@ __NSDataAutorelease(CFTypeRef cf)
 		return nil;
 	}
 	return (id)CFAutorelease(cf);
+}
+
+static BOOL
+__NSDataReadPath(NSString *path, NSData **outData)
+{
+	char fsPath[PATH_MAX];
+	FILE *file;
+	CFMutableDataRef data;
+	unsigned char chunk[65536];
+	size_t got;
+
+	if (outData != NULL) {
+		*outData = nil;
+	}
+	if (path == nil || !CFStringGetCString((CFStringRef)path, fsPath,
+	    sizeof(fsPath), kCFStringEncodingUTF8)) {
+		return NO;
+	}
+	file = fopen(fsPath, "rb");
+	if (file == NULL) {
+		return NO;
+	}
+	data = CFDataCreateMutable(kCFAllocatorDefault, 0);
+	while ((got = fread(chunk, 1, sizeof(chunk), file)) > 0) {
+		CFDataAppendBytes(data, chunk, (CFIndex)got);
+	}
+	fclose(file);
+	if (outData != NULL) {
+		*outData = (NSData *)data;
+	} else {
+		CFRelease(data);
+	}
+	return YES;
+}
+
+static BOOL
+__NSDataWritePath(NSString *path, NSData *data)
+{
+	char fsPath[PATH_MAX];
+	FILE *file;
+	NSUInteger length;
+	BOOL ok = YES;
+
+	if (path == nil || !CFStringGetCString((CFStringRef)path, fsPath,
+	    sizeof(fsPath), kCFStringEncodingUTF8)) {
+		return NO;
+	}
+	file = fopen(fsPath, "wb");
+	if (file == NULL) {
+		return NO;
+	}
+	length = [data length];
+	if (length > 0) {
+		ok = fwrite([data bytes], 1, length, file) == length;
+	}
+	fclose(file);
+	return ok;
 }
 
 @implementation NSData
@@ -94,6 +155,40 @@ __NSDataAutorelease(CFTypeRef cf)
 	}
 	return __NSDataAutorelease(CFDataCreateCopy(kCFAllocatorDefault,
 						    (CFDataRef)data));
+}
+
++ (instancetype)dataWithContentsOfFile:(NSString *)path
+{
+	NSData *data = nil;
+
+	if (!__NSDataReadPath(path, &data)) {
+		return nil;
+	}
+	return __NSDataAutorelease((CFDataRef)data);
+}
+
++ (instancetype)dataWithContentsOfFile:(NSString *)path
+                               options:(NSUInteger)options
+                                 error:(NSError **)error
+{
+	(void)options;
+	if (error != NULL) {
+		*error = nil;
+	}
+	return [self dataWithContentsOfFile:path];
+}
+
++ (instancetype)dataWithContentsOfURL:(NSURL *)url
+                             options:(NSUInteger)options
+                               error:(NSError **)error
+{
+	if (error != NULL) {
+		*error = nil;
+	}
+	if (url == nil || ![url isFileURL]) {
+		return nil;
+	}
+	return [self dataWithContentsOfFile:[url path]];
 }
 
 - (instancetype)init
@@ -179,6 +274,36 @@ __NSDataAutorelease(CFTypeRef cf)
 		return YES;
 	}
 	return CFEqual((CFTypeRef)self, (CFTypeRef)other) ? YES : NO;
+}
+
+- (BOOL)writeToFile:(NSString *)path atomically:(BOOL)useAuxiliaryFile
+{
+	(void)useAuxiliaryFile;
+	return __NSDataWritePath(path, self);
+}
+
+- (BOOL)writeToFile:(NSString *)path
+            options:(NSUInteger)options
+              error:(NSError **)error
+{
+	(void)options;
+	if (error != NULL) {
+		*error = nil;
+	}
+	return [self writeToFile:path atomically:NO];
+}
+
+- (BOOL)writeToURL:(NSURL *)url
+           options:(NSUInteger)options
+             error:(NSError **)error
+{
+	if (error != NULL) {
+		*error = nil;
+	}
+	if (url == nil || ![url isFileURL]) {
+		return NO;
+	}
+	return [self writeToFile:[url path] options:options error:error];
 }
 
 @end
