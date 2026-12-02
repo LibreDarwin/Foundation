@@ -109,20 +109,38 @@ static CFPropertyListRef pd_plist_from_path(CFStringRef path) {
     return plist;
 }
 
+static Class NSDictionaryLocalClass = Nil;
+
 @implementation NSDictionary
+
++ (void)load {
+    NSDictionaryLocalClass = self;
+}
 
 /* CoreFoundation owns every dictionary this Foundation hands out, so -class
  * names __NSDictionaryI and isKindOfClass: walks the CF chain.  Report CF's
  * class so both agree; on a host with no colliding Foundation the lookup
  * returns this class and the override is a no-op.  See NSString.m. */
 + (Class)class {
-    return objc_getClass("NSDictionary");
+    return self == NSDictionaryLocalClass ? objc_getClass("NSDictionary") : self;
 }
 
 + (instancetype)dictionary {
     return NSDICT_ID(CFDictionaryCreate(kCFAllocatorDefault, NULL, NULL, 0,
                                         &kCFTypeDictionaryKeyCallBacks,
                                         &kCFTypeDictionaryValueCallBacks));
+}
+
++ (instancetype)dictionaryWithDictionary:(NSDictionary *)otherDictionary {
+    if (otherDictionary == nil) {
+        return [self dictionary];
+    }
+    return NSDICT_ID(CFDictionaryCreateCopy(kCFAllocatorDefault,
+        NSDICT_CF(CFDictionaryRef, otherDictionary)));
+}
+
++ (instancetype)dictionaryWithObject:(id)object forKey:(id)key {
+    return [self dictionaryWithObjects:&object forKeys:&key count:1];
 }
 
 /* CFDictionaryCreate takes keys first, the ObjC spelling takes objects first. */
@@ -381,7 +399,21 @@ static const void *NSDICT_FastEnumerationKeysKey = &NSDICT_FastEnumerationKeysKe
 
 @end
 
+static Class NSMutableDictionaryLocalClass = Nil;
+
 @implementation NSMutableDictionary
+
++ (void)load {
+    NSMutableDictionaryLocalClass = self;
+}
+
++ (Class)class {
+    return self == NSMutableDictionaryLocalClass ? objc_getClass("NSMutableDictionary") : self;
+}
+
++ (instancetype)dictionary {
+    return [self dictionaryWithCapacity:0];
+}
 
 + (instancetype)dictionaryWithCapacity:(NSUInteger)capacity {
     return NSDICT_ID(CFDictionaryCreateMutable(kCFAllocatorDefault, (CFIndex)capacity,
@@ -389,14 +421,84 @@ static const void *NSDICT_FastEnumerationKeysKey = &NSDICT_FastEnumerationKeysKe
                                                &kCFTypeDictionaryValueCallBacks));
 }
 
-+ (instancetype)dictionary {
-    return [self dictionaryWithCapacity:0];
++ (instancetype)dictionaryWithDictionary:(NSDictionary *)otherDictionary {
+    return [[self alloc] initWithDictionary:otherDictionary];
+}
+
++ (instancetype)dictionaryWithObject:(id)object forKey:(id)key {
+    NSMutableDictionary *dictionary = [self dictionaryWithCapacity:1];
+    [dictionary setObject:object forKey:key];
+    return dictionary;
+}
+
++ (instancetype)dictionaryWithObjects:(const id *)objects
+                               forKeys:(const id *)keys
+                                 count:(NSUInteger)count {
+    CFDictionaryRef source = NSNSDictionaryCreate(objects, keys, count);
+
+    CFMutableDictionaryRef result = CFDictionaryCreateMutableCopy(kCFAllocatorDefault, 0, source);
+    CFRelease(source);
+    return NSDICT_ID(result);
+}
+
++ (instancetype)dictionaryWithObjectsAndKeys:(id)firstObject, ... {
+    const void **objectValues = NULL;
+    const void **keyValues = NULL;
+    NSUInteger capacity = 0, count = 0;
+    va_list args;
+    va_start(args, firstObject);
+    id value = firstObject;
+    while (value != nil) {
+        id key = va_arg(args, id);
+        if (key == nil) {
+            [NSException raise:NSInvalidArgumentException
+                        format:@"dictionaryWithObjectsAndKeys: second object of each key/value pair must be non-nil"];
+        }
+        if (count == capacity) {
+            capacity = capacity == 0 ? 8 : capacity * 2;
+            objectValues = realloc(objectValues, capacity * sizeof(*objectValues));
+            keyValues = realloc(keyValues, capacity * sizeof(*keyValues));
+        }
+        objectValues[count] = NSDICT_CF(const void *, value);
+        keyValues[count] = NSDICT_CF(const void *, key);
+        count++;
+        value = va_arg(args, id);
+    }
+    va_end(args);
+    CFDictionaryRef source = CFDictionaryCreate(kCFAllocatorDefault, keyValues, objectValues,
+                                                (CFIndex)count,
+                                                &kCFTypeDictionaryKeyCallBacks,
+                                                &kCFTypeDictionaryValueCallBacks);
+    free(objectValues);
+    free(keyValues);
+    CFMutableDictionaryRef result = CFDictionaryCreateMutableCopy(kCFAllocatorDefault, 0, source);
+    CFRelease(source);
+    return NSDICT_ID(result);
 }
 
 - (instancetype)init {
-    return NSDICT_ID(CFDictionaryCreateMutable(kCFAllocatorDefault, 0,
+    return [self initWithCapacity:0];
+}
+
+- (instancetype)initWithCapacity:(NSUInteger)capacity {
+    return NSDICT_ID(CFDictionaryCreateMutable(kCFAllocatorDefault, (CFIndex)capacity,
                                                &kCFTypeDictionaryKeyCallBacks,
                                                &kCFTypeDictionaryValueCallBacks));
+}
+
+- (instancetype)initWithDictionary:(NSDictionary *)otherDictionary {
+    return [self initWithDictionary:otherDictionary copyItems:NO];
+}
+
+- (instancetype)initWithDictionary:(NSDictionary *)otherDictionary copyItems:(BOOL)flag {
+    self = [self initWithCapacity:otherDictionary.count];
+    if (self != nil) {
+        [otherDictionary enumerateKeysAndObjectsUsingBlock:^(id key, id obj, BOOL *stop) {
+            (void)stop;
+            [self setObject:flag ? [obj copy] : obj forKey:key];
+        }];
+    }
+    return self;
 }
 
 - (void)setObject:(id)object forKey:(id)key {

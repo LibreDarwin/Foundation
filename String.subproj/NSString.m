@@ -86,7 +86,13 @@ __NSStringRaiseNil(NSString *method)
                 format:@"%@ called with nil argument", method];
 }
 
+static Class NSStringLocalClass = Nil;
+
 @implementation NSString
+
++ (void)load {
+    NSStringLocalClass = self;
+}
 
 /* Report CoreFoundation's class, not this one.  This @implementation exists
  * only to host methods; every string the port hands out is a CFStringRef, so
@@ -96,7 +102,14 @@ __NSStringRaiseNil(NSString *method)
  * NSKeyedArchiver.  On a host with no Foundation to collide with, the lookup
  * returns this class and the override is a no-op. */
 + (Class)class {
-    return objc_getClass("NSString");
+    return self == NSStringLocalClass ? objc_getClass("NSString") : self;
+}
+
+- (BOOL)isKindOfClass:(Class)aClass {
+    if (aClass == objc_getClass("NSString")) {
+        return YES;
+    }
+    return [super isKindOfClass:aClass];
 }
 
 /* -(substringWithRange:) is an NSCFString cluster primitive, so the index-based
@@ -198,6 +211,18 @@ __NSStringRaiseNil(NSString *method)
     return [[self alloc] initWithUTF8String:utf8String];
 }
 
++ (instancetype)stringWithString:(NSString *)string {
+    return [[self alloc] initWithString:string];
+}
+
+- (instancetype)initWithString:(NSString *)string {
+    if (string == nil) {
+        __NSStringRaiseNil(@"initWithString:");
+    }
+    CFStringRef result = CFStringCreateCopy(kCFAllocatorDefault, (CFStringRef)string);
+    return NSSTRING_INITIALIZED(result);
+}
+
 + (instancetype)stringWithCharacters:(const unichar *)characters length:(NSUInteger)length {
     if (characters == NULL && length != 0) {
         __NSStringRaiseNil(@"stringWithCharacters:length:");
@@ -224,6 +249,16 @@ __NSStringRaiseNil(NSString *method)
                                                  (CFIndex)length,
                                                  __NSStringCFEncoding(encoding),
                                                  false);
+    return NSSTRING_INITIALIZED(result);
+}
+
+- (instancetype)initWithData:(NSData *)data encoding:(NSStringEncoding)encoding {
+    if (data == nil) {
+        __NSStringRaiseNil(@"initWithData:encoding:");
+    }
+    CFStringRef result = CFStringCreateFromExternalRepresentation(kCFAllocatorDefault,
+                                                                  (CFDataRef)data,
+                                                                  __NSStringCFEncoding(encoding));
     return NSSTRING_INITIALIZED(result);
 }
 
@@ -434,10 +469,32 @@ __NSStringRaiseNil(NSString *method)
 /* CFStringCreateMutable takes maxLength, not a capacity hint: a non-zero value
  * is a hard limit on the string's length. NSMutableString has no such limit, so
  * the requested capacity is only a hint and 0 is passed through. */
+static Class NSMutableStringLocalClass = Nil;
+
 @implementation NSMutableString
+
++ (void)load {
+    NSMutableStringLocalClass = self;
+}
+
++ (Class)class {
+    return self == NSMutableStringLocalClass ? objc_getClass("NSMutableString") : self;
+}
 
 + (instancetype)string {
     return [self stringWithCapacity:0];
+}
+
++ (instancetype)stringWithFormat:(NSString *)format, ... {
+    if (format == nil) {
+        __NSStringRaiseNil(@"stringWithFormat:");
+    }
+    va_list args;
+    va_start(args, format);
+    CFMutableStringRef result = CFStringCreateMutable(kCFAllocatorDefault, 0);
+    CFStringAppendFormatAndArguments(result, NULL, (CFStringRef)format, args);
+    va_end(args);
+    return NSSTRING_FACTORY(result);
 }
 
 + (instancetype)stringWithCapacity:(NSUInteger)capacity {

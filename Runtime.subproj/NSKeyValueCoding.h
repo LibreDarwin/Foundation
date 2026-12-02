@@ -11,6 +11,8 @@
 
 #import <Foundation/NSObject.h>
 
+FOUNDATION_EXPORT NSString *const NSUnknownKeyException;
+
 /* A deliberately-lite subset of the NSKeyValueCoding protocol, enough for
  * NSSortDescriptor to resolve its keys. Apple's real KVC does a full
  * getter/setter/property/compliance walk and raises NSUnknownKeyException

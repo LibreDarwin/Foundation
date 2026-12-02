@@ -39,6 +39,38 @@ typedef struct {
     NSUInteger count;
 }
 
++ (instancetype)strongToStrongObjectsMapTable {
+    return NSCreateMapTable(NSObjectMapKeyCallBacks, NSObjectMapValueCallBacks, 0);
+}
+
++ (instancetype)strongToWeakObjectsMapTable {
+    return NSCreateMapTable(NSObjectMapKeyCallBacks, NSNonRetainedObjectMapValueCallBacks, 0);
+}
+
++ (instancetype)weakToStrongObjectsMapTable {
+    return NSCreateMapTable(NSNonRetainedObjectMapKeyCallBacks, NSObjectMapValueCallBacks, 0);
+}
+
++ (instancetype)weakToWeakObjectsMapTable {
+    return NSCreateMapTable(NSNonRetainedObjectMapKeyCallBacks, NSNonRetainedObjectMapValueCallBacks, 0);
+}
+
+- (NSUInteger)count {
+    return NSCountMapTable(self);
+}
+
+- (void)setObject:(id)object forKey:(id)key {
+    NSMapInsert(self, (__bridge const void *)key, (__bridge const void *)object);
+}
+
+- (id)objectForKey:(id)key {
+    return (__bridge id)NSMapGet(self, (__bridge const void *)key);
+}
+
+- (void)removeObjectForKey:(id)key {
+    NSMapRemove(self, (__bridge const void *)key);
+}
+
 - (void)dealloc {
     NSResetMapTable(self);
     free(buckets);

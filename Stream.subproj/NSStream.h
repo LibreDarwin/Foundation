@@ -32,6 +32,7 @@ typedef NSString *NSStreamPropertyKey;
 /* Aliased to CF's own key at load time rather than a matching string literal,
  * so the two can never drift apart. */
 extern NSStreamPropertyKey NSStreamFileCurrentOffsetKey;
+extern NSStreamPropertyKey NSStreamDataWrittenToMemoryStreamKey;
 
 @interface NSStream : NSObject
 
@@ -58,6 +59,7 @@ extern NSStreamPropertyKey NSStreamFileCurrentOffsetKey;
 
 @interface NSOutputStream : NSStream
 
++ (instancetype)outputStreamToMemory;
 + (instancetype)outputStreamToFileAtPath:(NSString *)path append:(BOOL)shouldAppend;
 + (instancetype)outputStreamWithURL:(NSURL *)url append:(BOOL)shouldAppend;
 

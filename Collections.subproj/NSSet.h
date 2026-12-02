@@ -56,7 +56,13 @@
 @end
 
 @interface NSMutableSet<ObjectType> : NSSet<ObjectType>
++ (instancetype)set;
 + (instancetype)setWithCapacity:(NSUInteger)capacity;
++ (instancetype)setWithObject:(ObjectType)object;
++ (instancetype)setWithObjects:(const ObjectType _Nonnull [_Nullable])objects count:(NSUInteger)count;
++ (instancetype)setWithObjects:(ObjectType)firstObject, ... NS_REQUIRES_NIL_TERMINATION;
++ (instancetype)setWithSet:(NSSet<ObjectType> *)set;
++ (instancetype)setWithArray:(NSArray<ObjectType> *)array;
 - (instancetype)initWithCapacity:(NSUInteger)capacity;
 - (void)addObject:(ObjectType)object;
 - (void)removeObject:(ObjectType)object;

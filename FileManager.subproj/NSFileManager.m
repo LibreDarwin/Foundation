@@ -60,6 +60,15 @@ static void _setPOSIXError(NSError **error) {
     return shared;
 }
 
+- (NSString *)stringWithFileSystemRepresentation:(const char *)str length:(NSUInteger)len {
+    if (str == NULL || len > (NSUInteger)NSIntegerMax) {
+        return nil;
+    }
+    CFStringRef result = CFStringCreateWithBytes(kCFAllocatorDefault,
+        (const UInt8 *)str, (CFIndex)len, kCFStringEncodingUTF8, false);
+    return result == NULL ? nil : [(NSString *)result autorelease];
+}
+
 - (BOOL)fileExistsAtPath:(NSString *)path {
     return [self fileExistsAtPath:path isDirectory:NULL];
 }

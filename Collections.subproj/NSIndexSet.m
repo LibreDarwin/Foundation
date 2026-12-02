@@ -120,6 +120,40 @@ static void NSISEnumerate(NSIndexSet *self, NSRange *ranges, NSUInteger length,
     }
 }
 
+static void NSISEnumerateRanges(NSRange *ranges, NSUInteger length, NSRange window,
+                                BOOL reverse, void (^block)(NSRange range, BOOL *stop)) {
+    if (length == 0 || window.length == 0) {
+        return;
+    }
+    NSUInteger windowMax = NSMaxRange(window);
+    BOOL stop = NO;
+    if (reverse) {
+        for (NSInteger position = (NSInteger)length - 1; position >= 0 && !stop; position--) {
+            NSRange stored = ranges[position];
+            if (NSMaxRange(stored) <= window.location) {
+                break;
+            }
+            NSUInteger start = stored.location > window.location ? stored.location : window.location;
+            NSUInteger end = NSMaxRange(stored) < windowMax ? NSMaxRange(stored) : windowMax;
+            if (end > start) {
+                block(NSMakeRange(start, end - start), &stop);
+            }
+        }
+    } else {
+        for (NSUInteger position = 0; position < length && !stop; position++) {
+            NSRange stored = ranges[position];
+            if (stored.location >= windowMax) {
+                break;
+            }
+            NSUInteger start = stored.location > window.location ? stored.location : window.location;
+            NSUInteger end = NSMaxRange(stored) < windowMax ? NSMaxRange(stored) : windowMax;
+            if (end > start) {
+                block(NSMakeRange(start, end - start), &stop);
+            }
+        }
+    }
+}
+
 /* ---- NSIndexSet ---- */
 
 @implementation NSIndexSet {
@@ -410,6 +444,18 @@ static void NSISEnumerate(NSIndexSet *self, NSRange *ranges, NSUInteger length,
         return;
     }
     NSISEnumerate(self, _ranges, _length, range.location, NSMaxRange(range), (opts & NSEnumerationReverse) != 0, block);
+}
+
+- (void)enumerateRangesUsingBlock:(void (NS_NOESCAPE ^)(NSRange range, BOOL *stop))block {
+    [self enumerateRangesWithOptions:0 usingBlock:block];
+}
+
+- (void)enumerateRangesWithOptions:(NSEnumerationOptions)opts usingBlock:(void (NS_NOESCAPE ^)(NSRange range, BOOL *stop))block {
+    [self enumerateRangesInRange:NSMakeRange(0, NSNotFound - 1) options:opts usingBlock:block];
+}
+
+- (void)enumerateRangesInRange:(NSRange)range options:(NSEnumerationOptions)opts usingBlock:(void (NS_NOESCAPE ^)(NSRange range, BOOL *stop))block {
+    NSISEnumerateRanges(_ranges, _length, range, (opts & NSEnumerationReverse) != 0, block);
 }
 
 - (NSUInteger)indexPassingTest:(BOOL (NS_NOESCAPE ^)(NSUInteger idx, BOOL *stop))predicate {

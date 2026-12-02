@@ -107,14 +107,20 @@ __NSDataWritePath(NSString *path, NSData *data)
 	return ok;
 }
 
+static Class NSDataLocalClass = Nil;
+
 @implementation NSData
+
++ (void)load {
+    NSDataLocalClass = self;
+}
 
 /* CoreFoundation owns every data this Foundation hands out, so -class names
  * the __NSCFData cluster class and isKindOfClass: walks its chain.  Report
  * CF's class so both agree; on a host with no colliding Foundation the
  * lookup returns this class and the override is a no-op.  See NSString.m. */
 + (Class)class {
-    return objc_getClass("NSData");
+    return self == NSDataLocalClass ? objc_getClass("NSData") : self;
 }
 
 + (instancetype)data
@@ -308,7 +314,17 @@ __NSDataWritePath(NSString *path, NSData *data)
 
 @end
 
+static Class NSMutableDataLocalClass = Nil;
+
 @implementation NSMutableData
+
++ (void)load {
+    NSMutableDataLocalClass = self;
+}
+
++ (Class)class {
+    return self == NSMutableDataLocalClass ? objc_getClass("NSMutableData") : self;
+}
 
 + (instancetype)data
 {

@@ -10,7 +10,37 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSException.h>
 #import <objc/runtime.h>
+#include <string.h>
+
+NSString *const NSUnknownKeyException = @"NSUnknownKeyException";
+
+static Class NSKVCOtherExceptionClass(void) {
+    Class selected = [NSException class];
+    Class found = Nil;
+    unsigned int count = 0;
+    Class *classes = objc_copyClassList(&count);
+    for (unsigned int index = 0; index < count; index++) {
+        if (classes[index] != selected &&
+            strcmp(class_getName(classes[index]), "NSException") == 0) {
+            found = classes[index];
+            break;
+        }
+    }
+    free(classes);
+    return found;
+}
+
+static void NSKVCRaiseUnknownKey(id object, NSString *key) {
+    Class exceptionClass = NSKVCOtherExceptionClass();
+    NSString *reason = [NSString stringWithFormat:@"[%@ valueForUndefinedKey:]: this class is not key value coding-compliant for the key %@.",
+                        NSStringFromClass([object class]), key];
+    if (exceptionClass != Nil) {
+        [exceptionClass raise:NSUnknownKeyException format:@"%@", reason];
+    }
+    [NSException raise:NSUnknownKeyException format:@"%@", reason];
+}
 
 /* Capitalise the first character of a key, matching the <Key> fragment
  * Apple's accessor search builds ("foo" -> "Foo"). */
@@ -135,6 +165,7 @@ static id NSKVCBoxedIvar(id object, NSString *ivarName) {
             return value;
         }
     }
+    NSKVCRaiseUnknownKey(self, key);
     return nil;
 }
 

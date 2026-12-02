@@ -65,18 +65,35 @@ static CFComparisonResult NSNSArrayDispatchDescriptors(const void *object1, cons
     return kCFCompareEqualTo;
 }
 
+static Class NSArrayLocalClass = Nil;
+
 @implementation NSArray
+
++ (void)load {
+    NSArrayLocalClass = self;
+}
 
 /* CoreFoundation owns every array this Foundation hands out, so -class names
  * __NSSingleObjectArrayI and friends and isKindOfClass: walks the CF chain.
  * Report CF's class so both agree; on a host with no colliding Foundation the
  * lookup returns this class and the override is a no-op.  See NSString.m. */
 + (Class)class {
-    return objc_getClass("NSArray");
+    return self == NSArrayLocalClass ? objc_getClass("NSArray") : self;
+}
+
+- (BOOL)isKindOfClass:(Class)aClass {
+    if (aClass == objc_getClass("NSArray")) {
+        return YES;
+    }
+    return [super isKindOfClass:aClass];
 }
 
 + (instancetype)array {
     return NSARRAY_ID(CFArrayCreate(kCFAllocatorDefault, NULL, 0, &kCFTypeArrayCallBacks));
+}
+
++ (instancetype)arrayWithObject:(id)object {
+    return [self arrayWithObjects:&object count:1];
 }
 
 + (instancetype)arrayWithObjects:(const id *)objects count:(NSUInteger)count {
@@ -110,6 +127,10 @@ static CFComparisonResult NSNSArrayDispatchDescriptors(const void *object1, cons
 
 - (instancetype)init {
     return NSARRAY_ID(CFArrayCreate(kCFAllocatorDefault, NULL, 0, &kCFTypeArrayCallBacks));
+}
+
+- (instancetype)initWithObjects:(const id *)objects count:(NSUInteger)count {
+    return NSARRAY_ID(NSNSArrayCreate(objects, count));
 }
 
 - (instancetype)initWithArray:(NSArray *)array {
@@ -277,11 +298,53 @@ static CFComparisonResult NSNSArrayDispatchDescriptors(const void *object1, cons
 
 @end
 
+static Class NSMutableArrayLocalClass = Nil;
+
 @implementation NSMutableArray
+
++ (void)load {
+    NSMutableArrayLocalClass = self;
+}
+
++ (Class)class {
+    return self == NSMutableArrayLocalClass ? objc_getClass("NSMutableArray") : self;
+}
 
 + (instancetype)arrayWithCapacity:(NSUInteger)capacity {
     return NSARRAY_ID(CFArrayCreateMutable(kCFAllocatorDefault, (CFIndex)capacity,
                                             &kCFTypeArrayCallBacks));
+}
+
++ (instancetype)arrayWithObject:(id)object {
+    return [self arrayWithObjects:&object count:1];
+}
+
++ (instancetype)arrayWithObjects:(const id *)objects count:(NSUInteger)count {
+    CFArrayRef source = NSNSArrayCreate(objects, count);
+    CFMutableArrayRef result = CFArrayCreateMutableCopy(kCFAllocatorDefault, 0, source);
+    CFRelease(source);
+    return NSARRAY_ID(result);
+}
+
++ (instancetype)arrayWithObjects:(id)firstObject, ... {
+    const void **values = NULL;
+    NSUInteger capacity = 0, count = 0;
+    va_list args;
+    va_start(args, firstObject);
+    for (id object = firstObject; object != nil; object = va_arg(args, id)) {
+        if (count == capacity) {
+            capacity = capacity == 0 ? 8 : capacity * 2;
+            values = realloc(values, capacity * sizeof(*values));
+        }
+        values[count++] = NSARRAY_CF(const void *, object);
+    }
+    va_end(args);
+    CFArrayRef source = CFArrayCreate(kCFAllocatorDefault, values, (CFIndex)count,
+                                      &kCFTypeArrayCallBacks);
+    free(values);
+    CFMutableArrayRef result = CFArrayCreateMutableCopy(kCFAllocatorDefault, 0, source);
+    CFRelease(source);
+    return NSARRAY_ID(result);
 }
 
 + (instancetype)array {
@@ -294,6 +357,17 @@ static CFComparisonResult NSNSArrayDispatchDescriptors(const void *object1, cons
 
 - (instancetype)init {
     return NSARRAY_ID(CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks));
+}
+
+- (instancetype)initWithCapacity:(NSUInteger)capacity {
+    return NSARRAY_ID(CFArrayCreateMutable(kCFAllocatorDefault, (CFIndex)capacity, &kCFTypeArrayCallBacks));
+}
+
+- (instancetype)initWithObjects:(const id *)objects count:(NSUInteger)count {
+    CFArrayRef source = NSNSArrayCreate(objects, count);
+    CFMutableArrayRef result = CFArrayCreateMutableCopy(kCFAllocatorDefault, 0, source);
+    CFRelease(source);
+    return NSARRAY_ID(result);
 }
 
 - (void)addObject:(id)object {

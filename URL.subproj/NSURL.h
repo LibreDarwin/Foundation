@@ -136,7 +136,9 @@ typedef NS_OPTIONS(NSUInteger, NSURLBookmarkResolutionOptions) {
 - (nullable NSDictionary *)resourceValuesForKeys:(NSArray *)keys
                                            error:(out NSError ** _Nullable)error;
 - (BOOL)checkResourceIsReachableAndReturnError:(out NSError ** _Nullable)error;
+- (BOOL)isFileReferenceURL;
 - (nullable NSURL *)fileReferenceURL;
+- (nullable NSURL *)filePathURL;
 
 /* Security scope.  Files outside a sandbox have no security scope, so -start
  * returns YES and the matching -stop returns NO, matching Apple's behaviour

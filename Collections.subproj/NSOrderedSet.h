@@ -107,6 +107,12 @@
 - (void)exchangeObjectAtIndex:(NSUInteger)index1 withObjectAtIndex:(NSUInteger)index2;
 - (void)removeAllObjects;
 - (void)removeObject:(ObjectType)object;
+- (void)unionOrderedSet:(NSOrderedSet<ObjectType> *)other;
+- (void)minusOrderedSet:(NSOrderedSet<ObjectType> *)other;
+- (void)intersectOrderedSet:(NSOrderedSet<ObjectType> *)other;
+- (void)unionSet:(NSSet<ObjectType> *)other;
+- (void)minusSet:(NSSet<ObjectType> *)other;
+- (void)intersectSet:(NSSet<ObjectType> *)other;
 
 - (void)sortUsingComparator:(NSComparator)cmptr;
 - (void)sortWithOptions:(NSSortOptions)options usingComparator:(NSComparator)cmptr;

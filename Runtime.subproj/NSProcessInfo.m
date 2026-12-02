@@ -31,6 +31,37 @@ static NSString *_string(const char *cString) {
                                                  kCFStringEncodingUTF8);
 }
 
+static NSOperatingSystemVersion _operatingSystemVersion(void) {
+    NSOperatingSystemVersion version = {0, 0, 0};
+    char buffer[256];
+    size_t length = sizeof(buffer);
+    if (sysctlbyname("kern.osproductversion", buffer, &length, NULL, 0) != 0) {
+        return version;
+    }
+    buffer[sizeof(buffer) - 1] = '\0';
+    char *cursor = buffer;
+    version.majorVersion = (NSInteger)strtol(cursor, &cursor, 10);
+    if (*cursor == '.') {
+        cursor++;
+        version.minorVersion = (NSInteger)strtol(cursor, &cursor, 10);
+        if (*cursor == '.') {
+            cursor++;
+            version.patchVersion = (NSInteger)strtol(cursor, &cursor, 10);
+        }
+    }
+    return version;
+}
+
+static NSString *_operatingSystemBuildVersion(void) {
+    char buffer[256];
+    size_t length = sizeof(buffer);
+    if (sysctlbyname("kern.osversion", buffer, &length, NULL, 0) != 0) {
+        return _string("");
+    }
+    buffer[sizeof(buffer) - 1] = '\0';
+    return _string(buffer);
+}
+
 - (NSArray<NSString *> *)arguments {
     int argc = *_NSGetArgc();
     char **argv = *_NSGetArgv();
@@ -100,6 +131,68 @@ static NSString *_string(const char *cString) {
         return 0;
     }
     return bytes;
+}
+
+- (NSOperatingSystemVersion)operatingSystemVersion {
+    return _operatingSystemVersion();
+}
+
+- (NSString *)operatingSystemVersionString {
+    NSOperatingSystemVersion version = _operatingSystemVersion();
+    NSString *build = _operatingSystemBuildVersion();
+    if ([build length] == 0) {
+        return [NSString stringWithFormat:@"Version %ld.%ld.%ld",
+                (long)version.majorVersion, (long)version.minorVersion,
+                (long)version.patchVersion];
+    }
+    return [NSString stringWithFormat:@"Version %ld.%ld.%ld (Build %@)",
+            (long)version.majorVersion, (long)version.minorVersion,
+            (long)version.patchVersion, build];
+}
+
+- (BOOL)isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion)version {
+    NSOperatingSystemVersion current = [self operatingSystemVersion];
+    if (current.majorVersion != version.majorVersion) {
+        return current.majorVersion > version.majorVersion;
+    }
+    if (current.minorVersion != version.minorVersion) {
+        return current.minorVersion > version.minorVersion;
+    }
+    return current.patchVersion >= version.patchVersion;
+}
+
+- (void)disableSuddenTermination {
+}
+
+- (void)enableSuddenTermination {
+}
+
+- (void)disableAutomaticTermination:(NSString *)reason {
+    (void)reason;
+}
+
+- (void)enableAutomaticTermination:(NSString *)reason {
+    (void)reason;
+}
+
+- (id<NSObject>)beginActivityWithOptions:(NSActivityOptions)options reason:(NSString *)reason {
+    (void)options;
+    (void)reason;
+    return [[[NSObject alloc] init] autorelease];
+}
+
+- (void)endActivity:(id<NSObject>)activity {
+    (void)activity;
+}
+
+- (void)performActivityWithOptions:(NSActivityOptions)options
+                            reason:(NSString *)reason
+                        usingBlock:(void (^)(void))block {
+    (void)options;
+    (void)reason;
+    if (block != nil) {
+        block();
+    }
 }
 
 @end

@@ -440,6 +440,11 @@ static NSMutableArray *NSOrderedSetCanonical(const id __unsafe_unretained *objec
     return self;
 }
 
+- (id)copyWithZone:(NSZone *)zone {
+    (void)zone;
+    return [[NSOrderedSet alloc] initWithArray:_osArray];
+}
+
 - (CFMutableArrayRef)_cfArray {
     return (__bridge CFMutableArrayRef)_osArray;
 }
@@ -503,6 +508,50 @@ static NSMutableArray *NSOrderedSetCanonical(const id __unsafe_unretained *objec
     if (index != NSNotFound) {
         [self removeObjectAtIndex:index];
     }
+}
+
+- (void)unionOrderedSet:(NSOrderedSet *)other {
+    for (id object in other) {
+        [self addObject:object];
+    }
+}
+
+- (void)minusOrderedSet:(NSOrderedSet *)other {
+    for (id object in other) {
+        [self removeObject:object];
+    }
+}
+
+- (void)intersectOrderedSet:(NSOrderedSet *)other {
+    NSMutableArray *kept = [NSMutableArray arrayWithCapacity:[_osArray count]];
+    for (id object in _osArray) {
+        if ([other containsObject:object]) {
+            [kept addObject:object];
+        }
+    }
+    _osArray = kept;
+}
+
+- (void)unionSet:(NSSet *)other {
+    for (id object in other) {
+        [self addObject:object];
+    }
+}
+
+- (void)minusSet:(NSSet *)other {
+    for (id object in other) {
+        [self removeObject:object];
+    }
+}
+
+- (void)intersectSet:(NSSet *)other {
+    NSMutableArray *kept = [NSMutableArray arrayWithCapacity:[_osArray count]];
+    for (id object in _osArray) {
+        if ([other containsObject:object]) {
+            [kept addObject:object];
+        }
+    }
+    _osArray = kept;
 }
 
 - (void)sortUsingComparator:(NSComparator)cmptr {

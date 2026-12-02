@@ -28,11 +28,13 @@ typedef NS_OPTIONS(NSUInteger, NSBinarySearchingOptions) {
 + (Class)class;
 
 + (instancetype)array;
++ (instancetype)arrayWithObject:(ObjectType)object;
 + (instancetype)arrayWithObjects:(const ObjectType _Nonnull [_Nullable])objects count:(NSUInteger)count;
 + (instancetype)arrayWithArray:(NSArray<ObjectType> *)array;
 + (instancetype)arrayWithObjects:(ObjectType)firstObject, ... NS_REQUIRES_NIL_TERMINATION;
 
 - (instancetype)init;
+- (instancetype)initWithObjects:(const ObjectType _Nonnull [_Nullable])objects count:(NSUInteger)count;
 - (instancetype)initWithArray:(NSArray<ObjectType> *)array;
 
 - (NSUInteger)count;
@@ -55,6 +57,12 @@ typedef NS_OPTIONS(NSUInteger, NSBinarySearchingOptions) {
 @interface NSMutableArray<ObjectType> : NSArray<ObjectType>
 
 + (instancetype)arrayWithCapacity:(NSUInteger)capacity;
++ (instancetype)arrayWithObject:(ObjectType)object;
++ (instancetype)arrayWithObjects:(const ObjectType _Nonnull [_Nullable])objects count:(NSUInteger)count;
++ (instancetype)arrayWithObjects:(ObjectType)firstObject, ... NS_REQUIRES_NIL_TERMINATION;
+
+- (instancetype)initWithCapacity:(NSUInteger)capacity;
+- (instancetype)initWithObjects:(const ObjectType _Nonnull [_Nullable])objects count:(NSUInteger)count;
 
 - (void)addObject:(ObjectType)object;
 - (void)addObjectsFromArray:(NSArray<ObjectType> *)array;

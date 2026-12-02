@@ -9,10 +9,14 @@
 #import <Foundation/NSUserDefaults.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSNumber.h>
+#import <Foundation/NSURL.h>
+#import <Foundation/NSKeyedArchiver.h>
 #include <CoreFoundation/CFPreferences.h>
 #include <CoreFoundation/CFNumber.h>
 #include <CoreFoundation/CFPropertyList.h>
 
+NSString *const NSArgumentDomain = @"NSArgumentDomain";
+NSString *const NSGlobalDomain = @"NSGlobalDomain";
 NSString *const NSRegistrationDomain = @"NSRegistrationDomain";
 
 /* Backed by CFPreferences for the current application; -registerDefaults keeps
@@ -20,6 +24,7 @@ NSString *const NSRegistrationDomain = @"NSRegistrationDomain";
 
 @implementation NSUserDefaults {
     NSMutableDictionary *_registered;
+    NSMutableDictionary *_volatileDomains;
 }
 
 + (NSUserDefaults *)standardUserDefaults {
@@ -38,18 +43,37 @@ NSString *const NSRegistrationDomain = @"NSRegistrationDomain";
     self = [super init];
     if (self != nil) {
         _registered = [NSMutableDictionary dictionaryWithCapacity:0];
+        _volatileDomains = [NSMutableDictionary dictionaryWithCapacity:0];
     }
     return self;
 }
 
 - (id)objectForKey:(NSString *)key {
-    CFPropertyListRef value = CFPreferencesCopyAppValue((CFStringRef)key,
-                                                        kCFPreferencesCurrentApplication);
-    if (value != NULL) {
-        return (__bridge id)value;
+    if (key == nil) {
+        return nil;
+    }
+    NSDictionary *arguments = [_volatileDomains objectForKey:NSArgumentDomain];
+    id value = [arguments objectForKey:key];
+    if (value != nil) {
+        return value;
+    }
+    CFPropertyListRef propertyList = CFPreferencesCopyAppValue((CFStringRef)key,
+                                                              kCFPreferencesCurrentApplication);
+    if (propertyList != NULL) {
+        return CFBridgingRelease(propertyList);
+    }
+    for (NSDictionary *domain in [_volatileDomains allValues]) {
+        if (domain == arguments) {
+            continue;
+        }
+        value = [domain objectForKey:key];
+        if (value != nil) {
+            return value;
+        }
     }
     return [_registered objectForKey:key];
 }
+
 
 - (void)setObject:(id)value forKey:(NSString *)key {
     CFPreferencesSetAppValue((CFStringRef)key, (__bridge CFPropertyListRef)value,
@@ -70,6 +94,19 @@ NSString *const NSRegistrationDomain = @"NSRegistrationDomain";
     return [value isKindOfClass:[NSArray class]] ? value : nil;
 }
 
+- (NSArray *)stringArrayForKey:(NSString *)key {
+    NSArray *array = [self arrayForKey:key];
+    if (array == nil) {
+        return nil;
+    }
+    for (id value in array) {
+        if (![value isKindOfClass:[NSString class]]) {
+            return nil;
+        }
+    }
+    return array;
+}
+
 - (NSDictionary *)dictionaryForKey:(NSString *)key {
     id value = [self objectForKey:key];
     return [value isKindOfClass:[NSDictionary class]] ? value : nil;
@@ -78,6 +115,24 @@ NSString *const NSRegistrationDomain = @"NSRegistrationDomain";
 - (NSData *)dataForKey:(NSString *)key {
     id value = [self objectForKey:key];
     return [value isKindOfClass:[NSData class]] ? value : nil;
+}
+
+- (NSURL *)URLForKey:(NSString *)key {
+    id value = [self objectForKey:key];
+    if ([value isKindOfClass:[NSURL class]]) {
+        return value;
+    }
+    if ([value isKindOfClass:[NSString class]]) {
+        NSURL *url = [NSURL URLWithString:value];
+        if (url != nil) {
+            return url;
+        }
+        return [NSURL fileURLWithPath:value];
+    }
+    if ([value isKindOfClass:[NSData class]]) {
+        return [NSKeyedUnarchiver unarchiveObjectWithData:value];
+    }
+    return nil;
 }
 
 - (NSInteger)integerForKey:(NSString *)key {
@@ -116,8 +171,71 @@ NSString *const NSRegistrationDomain = @"NSRegistrationDomain";
     [self setObject:[NSNumber numberWithBool:value] forKey:key];
 }
 
+- (void)setURL:(NSURL *)url forKey:(NSString *)key {
+    if (url == nil) {
+        [self removeObjectForKey:key];
+        return;
+    }
+    [self setObject:[url absoluteString] forKey:key];
+}
+
 - (void)registerDefaults:(NSDictionary *)defaults {
     [_registered addEntriesFromDictionary:defaults];
+}
+
+- (NSDictionary *)dictionaryRepresentation {
+    NSMutableDictionary *result = [NSMutableDictionary dictionaryWithDictionary:_registered];
+    for (NSDictionary *domain in [_volatileDomains allValues]) {
+        [result addEntriesFromDictionary:domain];
+    }
+    CFArrayRef keys = CFPreferencesCopyKeyList(kCFPreferencesCurrentApplication,
+                                               kCFPreferencesCurrentUser,
+                                               kCFPreferencesCurrentHost);
+    if (keys != NULL) {
+        for (CFIndex index = 0; index < CFArrayGetCount(keys); index++) {
+            CFStringRef key = (CFStringRef)CFArrayGetValueAtIndex(keys, index);
+            CFPropertyListRef value = CFPreferencesCopyAppValue(key,
+                                                               kCFPreferencesCurrentApplication);
+            if (value != NULL) {
+                [result setObject:CFBridgingRelease(value) forKey:(__bridge NSString *)key];
+            }
+        }
+        CFRelease(keys);
+    }
+    return result;
+}
+
+- (NSArray *)volatileDomainNames {
+    NSMutableArray *names = [NSMutableArray arrayWithObject:NSRegistrationDomain];
+    [names addObjectsFromArray:[_volatileDomains allKeys]];
+    return names;
+}
+
+- (NSDictionary *)volatileDomainForName:(NSString *)name {
+    if (name == nil) {
+        return nil;
+    }
+    if ([name isEqualToString:NSRegistrationDomain]) {
+        return _registered;
+    }
+    return [_volatileDomains objectForKey:name];
+}
+
+- (void)setVolatileDomain:(NSDictionary *)domain forName:(NSString *)name {
+    if (name == nil) {
+        return;
+    }
+    if (domain == nil) {
+        [_volatileDomains removeObjectForKey:name];
+        return;
+    }
+    [_volatileDomains setObject:[domain copy] forKey:name];
+}
+
+- (void)removeVolatileDomainForName:(NSString *)name {
+    if (name != nil) {
+        [_volatileDomains removeObjectForKey:name];
+    }
 }
 
 - (BOOL)synchronize {

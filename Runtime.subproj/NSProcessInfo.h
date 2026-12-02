@@ -16,6 +16,26 @@
 #import <Foundation/NSDictionary.h>
 #import <Foundation/NSString.h>
 
+typedef NS_OPTIONS(uint64_t, NSActivityOptions) {
+    NSActivityIdleDisplaySleepDisabled = (1ULL << 40),
+    NSActivityIdleSystemSleepDisabled = (1ULL << 20),
+    NSActivitySuddenTerminationDisabled = (1ULL << 14),
+    NSActivityAutomaticTerminationDisabled = (1ULL << 15),
+    NSActivityAnimationTrackingEnabled = (1ULL << 45),
+    NSActivityTrackingEnabled = (1ULL << 46),
+    NSActivityUserInitiated = (0x00FFFFFFULL | NSActivityIdleSystemSleepDisabled),
+    NSActivityUserInitiatedAllowingIdleSystemSleep = (NSActivityUserInitiated & ~NSActivityIdleSystemSleepDisabled),
+    NSActivityBackground = 0x000000FFULL,
+    NSActivityLatencyCritical = 0xFF00000000ULL,
+    NSActivityUserInteractive = (NSActivityUserInitiated | NSActivityLatencyCritical),
+};
+
+typedef struct {
+    NSInteger majorVersion;
+    NSInteger minorVersion;
+    NSInteger patchVersion;
+} NSOperatingSystemVersion;
+
 /*
  * Properties, as Foundation declares them, rather than methods: the
  * Objective-C calls are the same either way, but Swift imports a class
@@ -35,6 +55,19 @@
 @property (readonly) int processIdentifier;
 @property (readonly) NSUInteger processorCount;
 @property (readonly) unsigned long long physicalMemory;
+@property (readonly) NSOperatingSystemVersion operatingSystemVersion;
+@property (readonly, copy) NSString *operatingSystemVersionString;
+
+- (BOOL)isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion)version;
+- (void)disableSuddenTermination;
+- (void)enableSuddenTermination;
+- (void)disableAutomaticTermination:(NSString *)reason;
+- (void)enableAutomaticTermination:(NSString *)reason;
+- (id<NSObject>)beginActivityWithOptions:(NSActivityOptions)options reason:(NSString *)reason;
+- (void)endActivity:(id<NSObject>)activity;
+- (void)performActivityWithOptions:(NSActivityOptions)options
+                            reason:(NSString *)reason
+                        usingBlock:(void (^)(void))block;
 
 @end
 

@@ -28,6 +28,8 @@ FOUNDATION_EXPORT NSString *const NSFileTypeUnknown;
 
 + (NSFileManager *)defaultManager;
 
+- (NSString *)stringWithFileSystemRepresentation:(const char *)str length:(NSUInteger)len;
+
 - (BOOL)fileExistsAtPath:(NSString *)path;
 - (BOOL)fileExistsAtPath:(NSString *)path isDirectory:(BOOL *)isDirectory;
 - (BOOL)isReadableFileAtPath:(NSString *)path;

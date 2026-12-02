@@ -22,6 +22,8 @@
 + (Class)class;
 
 + (instancetype)dictionary;
++ (instancetype)dictionaryWithDictionary:(NSDictionary *)otherDictionary;
++ (instancetype)dictionaryWithObject:(ObjectType)object forKey:(id<NSCopying>)key;
 /* The compiler emits +dictionaryWithObjects:forKeys:count: for a @{...}
  * literal, so it is API rather than convenience. */
 + (instancetype)dictionaryWithObjects:(const ObjectType _Nonnull [_Nullable])objects
@@ -50,8 +52,18 @@
 
 @interface NSMutableDictionary<KeyType, ObjectType> : NSDictionary<KeyType, ObjectType>
 
++ (instancetype)dictionary;
 + (instancetype)dictionaryWithCapacity:(NSUInteger)capacity;
++ (instancetype)dictionaryWithDictionary:(NSDictionary *)otherDictionary;
++ (instancetype)dictionaryWithObject:(ObjectType)object forKey:(id<NSCopying>)key;
++ (instancetype)dictionaryWithObjects:(const ObjectType _Nonnull [_Nullable])objects
+                              forKeys:(const KeyType _Nonnull [_Nullable])keys
+                                count:(NSUInteger)count;
++ (instancetype)dictionaryWithObjectsAndKeys:(ObjectType)firstObject, ... NS_REQUIRES_NIL_TERMINATION;
 
+- (instancetype)initWithCapacity:(NSUInteger)capacity;
+- (instancetype)initWithDictionary:(NSDictionary *)otherDictionary;
+- (instancetype)initWithDictionary:(NSDictionary *)otherDictionary copyItems:(BOOL)flag;
 - (void)setObject:(id)object forKey:(id)key;
 - (void)setObject:(id)object forKeyedSubscript:(id)key;
 - (void)removeObjectForKey:(id)key;

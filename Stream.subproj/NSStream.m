@@ -17,6 +17,7 @@
 #include <string.h>
 
 NSStreamPropertyKey NSStreamFileCurrentOffsetKey = nil;
+NSStreamPropertyKey NSStreamDataWrittenToMemoryStreamKey = nil;
 
 /* NSStream's own methods are inherited by both subclasses, and CF keeps read
  * and write streams as separate types, so each one dispatches on the actual
@@ -32,6 +33,12 @@ static CFURLRef __NSStreamCopyFileURL(NSString *path) {
     return CFURLCreateWithFileSystemPath(kCFAllocatorDefault, (CFStringRef)path,
                                          kCFURLPOSIXPathStyle, false);
 }
+
+@interface _NSMemoryOutputStream : NSOutputStream {
+    NSMutableData *_data;
+    NSStreamStatus _status;
+}
+@end
 
 @implementation NSStream
 
@@ -136,6 +143,10 @@ static CFURLRef __NSStreamCopyFileURL(NSString *path) {
 
 @implementation NSOutputStream
 
++ (instancetype)outputStreamToMemory {
+    return [[_NSMemoryOutputStream alloc] init];
+}
+
 + (instancetype)outputStreamToFileAtPath:(NSString *)path append:(BOOL)shouldAppend {
     CFURLRef url = __NSStreamCopyFileURL(path);
     if (!url) {
@@ -176,10 +187,59 @@ static CFURLRef __NSStreamCopyFileURL(NSString *path) {
 
 @end
 
+@implementation _NSMemoryOutputStream
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+        _data = [[NSMutableData alloc] init];
+        _status = NSStreamStatusNotOpen;
+    }
+    return self;
+}
+
+- (void)open {
+    _status = NSStreamStatusOpen;
+}
+
+- (void)close {
+    _status = NSStreamStatusClosed;
+}
+
+- (NSStreamStatus)streamStatus {
+    return _status;
+}
+
+- (id)propertyForKey:(NSStreamPropertyKey)key {
+    if (key == NSStreamDataWrittenToMemoryStreamKey) {
+        return _data;
+    }
+    return nil;
+}
+
+- (BOOL)setProperty:(id)property forKey:(NSStreamPropertyKey)key {
+    return NO;
+}
+
+- (NSInteger)write:(const uint8_t *)buffer maxLength:(NSUInteger)length {
+    if (_status != NSStreamStatusOpen) {
+        return -1;
+    }
+    [_data appendBytes:buffer length:length];
+    return (NSInteger)length;
+}
+
+- (BOOL)hasSpaceAvailable {
+    return _status == NSStreamStatusOpen;
+}
+
+@end
+
 #if DEPLOYMENT_RUNTIME_OBJC
 __attribute__((constructor))
 static void __NSStreamBridgeInit(void) {
     NSStreamFileCurrentOffsetKey = (NSStreamPropertyKey)kCFStreamPropertyFileCurrentOffset;
+    NSStreamDataWrittenToMemoryStreamKey = (NSStreamPropertyKey)kCFStreamPropertyDataWritten;
     _CFRuntimeBridgeClasses(CFReadStreamGetTypeID(), "NSInputStream");
     _CFRuntimeBridgeClasses(CFWriteStreamGetTypeID(), "NSOutputStream");
 }

@@ -19,6 +19,17 @@
  * integers. NSMapTable is a real class as on Darwin, so `@class NSMapTable;` in
  * ported code stays valid. */
 @interface NSMapTable : NSObject
+
++ (instancetype)strongToStrongObjectsMapTable;
++ (instancetype)strongToWeakObjectsMapTable;
++ (instancetype)weakToStrongObjectsMapTable;
++ (instancetype)weakToWeakObjectsMapTable;
+
+- (NSUInteger)count;
+- (void)setObject:(id)object forKey:(id)key;
+- (id)objectForKey:(id)key;
+- (void)removeObjectForKey:(id)key;
+
 @end
 
 typedef struct {

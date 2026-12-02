@@ -18,6 +18,9 @@
 #import <Foundation/NSArray.h>
 #include <CoreFoundation/CFSet.h>
 #include <CoreFoundation/CFDictionary.h>
+#include <objc/runtime.h>
+#include <stdlib.h>
+#include <string.h>
 #include <CoreFoundation/ForFoundationOnly.h>
 #include <objc/runtime.h>
 #include <stdarg.h>
@@ -61,8 +64,24 @@ static CFSetRef _NSSetCreateFromVarargs(id firstObject, va_list args) {
     return result;
 }
 
+static Class _NSSetOtherClass(const char *name, Class excluded) {
+    unsigned int count = 0;
+    Class *classes = objc_copyClassList(&count);
+    Class found = Nil;
+    for (unsigned int i = 0; i < count; i++) {
+        if (classes[i] != excluded && strcmp(class_getName(classes[i]), name) == 0) {
+            found = classes[i];
+            break;
+        }
+    }
+    free(classes);
+    return found;
+}
+
+static Class NSSetLocalClass = Nil;
+
 static CFSetRef _NSSetCreateFromObjects(const __unsafe_unretained id *objects,
-                                        NSUInteger count) {
+                                         NSUInteger count) {
     const void **values = count ? (const void **)malloc(count * sizeof(*values)) : NULL;
     if (count && values == NULL) return NULL;
     for (NSUInteger i = 0; i < count; i++) values[i] = NSSET_CF(const void *, objects[i]);
@@ -89,29 +108,60 @@ static void _NSSetAddValue(const void *value, void *context) {
 
 @implementation NSSet
 
++ (void)load {
+    NSSetLocalClass = self;
+}
+
 /* CoreFoundation owns every set this Foundation hands out, so -class names
  * __NSCFSet and isKindOfClass: walks the CF chain.  Report CF's class so both
  * agree; on a host with no colliding Foundation the lookup returns this class
  * and the override is a no-op.  See NSString.m. */
 + (Class)class {
-    return objc_getClass("NSSet");
+    return self == NSSetLocalClass ? objc_getClass("NSSet") : self;
 }
 
 + (instancetype)set {
+    Class canonical = _NSSetOtherClass("NSSet", self);
+    if (canonical != Nil && canonical != self) {
+        return [canonical set];
+    }
     return NSSET_ID(NSSet *, CFSetCreate(kCFAllocatorDefault, NULL, 0, &kCFTypeSetCallBacks));
 }
 
 + (instancetype)setWithObject:(id)object {
+    Class canonical = _NSSetOtherClass("NSSet", self);
+    if (canonical != Nil && canonical != self) {
+        return [canonical setWithObject:object];
+    }
     const void *value = NSSET_CF(const void *, object);
     return NSSET_ID(NSSet *, CFSetCreate(kCFAllocatorDefault, &value, 1,
                                               &kCFTypeSetCallBacks));
 }
 
 + (instancetype)setWithObjects:(const __unsafe_unretained id *)objects count:(NSUInteger)count {
+    Class canonical = _NSSetOtherClass("NSSet", self);
+    if (canonical != Nil && canonical != self) {
+        NSMutableArray *values = [NSMutableArray arrayWithCapacity:count];
+        for (NSUInteger i = 0; i < count; i++) {
+            [values addObject:objects[i]];
+        }
+        return [canonical setWithArray:values];
+    }
     return NSSET_ID(NSSet *, _NSSetCreateFromObjects(objects, count));
 }
 
 + (instancetype)setWithObjects:(id)firstObject, ... {
+    Class canonical = _NSSetOtherClass("NSSet", self);
+    if (canonical != Nil && canonical != self) {
+        NSMutableArray *values = [NSMutableArray array];
+        va_list args;
+        va_start(args, firstObject);
+        for (id object = firstObject; object != nil; object = va_arg(args, id)) {
+            [values addObject:object];
+        }
+        va_end(args);
+        return [canonical setWithArray:values];
+    }
     if (firstObject == nil) return [self set];
     va_list args;
     va_start(args, firstObject);
@@ -121,10 +171,18 @@ static void _NSSetAddValue(const void *value, void *context) {
 }
 
 + (instancetype)setWithSet:(NSSet *)set {
+    Class canonical = _NSSetOtherClass("NSSet", self);
+    if (canonical != Nil && canonical != self) {
+        return [canonical setWithSet:set];
+    }
     return NSSET_ID(NSSet *, CFSetCreateCopy(kCFAllocatorDefault, NSSET_CF(CFSetRef, set)));
 }
 
 + (instancetype)setWithArray:(NSArray *)array {
+    Class canonical = _NSSetOtherClass("NSSet", self);
+    if (canonical != Nil && canonical != self) {
+        return [canonical setWithArray:array];
+    }
     id result = [[self alloc] initWithArray:array];
 #if __has_feature(objc_arc)
     return result;
@@ -258,6 +316,10 @@ static void _NSSetAddValue(const void *value, void *context) {
 
 - (id)copyWithZone:(NSZone *)zone {
     (void)zone;
+    Class canonical = _NSSetOtherClass("NSSet", NSSetLocalClass);
+    if (canonical != Nil) {
+        return [canonical setWithSet:self];
+    }
     return NSSET_ID(id, CFSetCreateCopy(kCFAllocatorDefault, NSSET_CF(CFSetRef, self)));
 }
 
@@ -347,10 +409,98 @@ static const void *NSSET_FastEnumerationObjectsKey = &NSSET_FastEnumerationObjec
 
 @end
 
+static Class NSMutableSetLocalClass = Nil;
+
 @implementation NSMutableSet
 
++ (void)load {
+    NSMutableSetLocalClass = self;
+}
+
++ (Class)class {
+    return self == NSMutableSetLocalClass ? objc_getClass("NSMutableSet") : self;
+}
+
++ (instancetype)set {
+    return [self setWithCapacity:0];
+}
+
 + (instancetype)setWithCapacity:(NSUInteger)capacity {
+    Class canonical = _NSSetOtherClass("NSMutableSet", self);
+    if (canonical != Nil && canonical != self) {
+        return [canonical setWithCapacity:capacity];
+    }
     return NSSET_ID(NSMutableSet *, CFSetCreateMutable(kCFAllocatorDefault, (CFIndex)capacity, &kCFTypeSetCallBacks));
+}
+
++ (instancetype)setWithObject:(id)object {
+    Class canonical = _NSSetOtherClass("NSMutableSet", self);
+    if (canonical != Nil && canonical != self) {
+        return [canonical setWithObject:object];
+    }
+    const void *value = NSSET_CF(const void *, object);
+    CFSetRef source = CFSetCreate(kCFAllocatorDefault, &value, 1, &kCFTypeSetCallBacks);
+    CFMutableSetRef result = CFSetCreateMutableCopy(kCFAllocatorDefault, 0, source);
+    CFRelease(source);
+    return NSSET_ID(NSMutableSet *, result);
+}
+
++ (instancetype)setWithObjects:(const __unsafe_unretained id *)objects count:(NSUInteger)count {
+    Class canonical = _NSSetOtherClass("NSMutableSet", self);
+    if (canonical != Nil && canonical != self) {
+        NSMutableArray *values = [NSMutableArray arrayWithCapacity:count];
+        for (NSUInteger i = 0; i < count; i++) {
+            [values addObject:objects[i]];
+        }
+        return [canonical setWithArray:values];
+    }
+    CFSetRef source = _NSSetCreateFromObjects(objects, count);
+    CFMutableSetRef result = CFSetCreateMutableCopy(kCFAllocatorDefault, 0, source);
+    CFRelease(source);
+    return NSSET_ID(NSMutableSet *, result);
+}
+
++ (instancetype)setWithObjects:(id)firstObject, ... {
+    Class canonical = _NSSetOtherClass("NSMutableSet", self);
+    if (canonical != Nil && canonical != self) {
+        NSMutableArray *values = [NSMutableArray array];
+        va_list args;
+        va_start(args, firstObject);
+        for (id object = firstObject; object != nil; object = va_arg(args, id)) {
+            [values addObject:object];
+        }
+        va_end(args);
+        return [canonical setWithArray:values];
+    }
+    if (firstObject == nil) {
+        return [self set];
+    }
+    va_list args;
+    va_start(args, firstObject);
+    CFSetRef source = _NSSetCreateFromVarargs(firstObject, args);
+    va_end(args);
+    CFMutableSetRef result = CFSetCreateMutableCopy(kCFAllocatorDefault, 0, source);
+    CFRelease(source);
+    return NSSET_ID(NSMutableSet *, result);
+}
+
++ (instancetype)setWithSet:(NSSet *)set {
+    Class canonical = _NSSetOtherClass("NSMutableSet", self);
+    if (canonical != Nil && canonical != self) {
+        return [canonical setWithSet:set];
+    }
+    return NSSET_ID(NSMutableSet *, CFSetCreateMutableCopy(kCFAllocatorDefault, 0,
+        NSSET_CF(CFSetRef, set)));
+}
+
++ (instancetype)setWithArray:(NSArray *)array {
+    Class canonical = _NSSetOtherClass("NSMutableSet", self);
+    if (canonical != Nil && canonical != self) {
+        return [canonical setWithArray:array];
+    }
+    NSMutableSet *result = [self set];
+    [result addObjectsFromArray:array];
+    return result;
 }
 
 - (instancetype)initWithCapacity:(NSUInteger)capacity {

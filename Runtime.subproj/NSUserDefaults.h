@@ -17,6 +17,8 @@
 
 @class NSData, NSURL;
 
+FOUNDATION_EXPORT NSString *const NSArgumentDomain;
+FOUNDATION_EXPORT NSString *const NSGlobalDomain;
 FOUNDATION_EXPORT NSString *const NSRegistrationDomain;
 
 @interface NSUserDefaults : NSObject
@@ -30,8 +32,10 @@ FOUNDATION_EXPORT NSString *const NSRegistrationDomain;
 
 - (NSString *)stringForKey:(NSString *)key;
 - (NSArray *)arrayForKey:(NSString *)key;
+- (NSArray *)stringArrayForKey:(NSString *)key;
 - (NSDictionary *)dictionaryForKey:(NSString *)key;
 - (NSData *)dataForKey:(NSString *)key;
+- (NSURL *)URLForKey:(NSString *)key;
 - (NSInteger)integerForKey:(NSString *)key;
 - (float)floatForKey:(NSString *)key;
 - (double)doubleForKey:(NSString *)key;
@@ -41,8 +45,14 @@ FOUNDATION_EXPORT NSString *const NSRegistrationDomain;
 - (void)setFloat:(float)value forKey:(NSString *)key;
 - (void)setDouble:(double)value forKey:(NSString *)key;
 - (void)setBool:(BOOL)value forKey:(NSString *)key;
+- (void)setURL:(NSURL *)url forKey:(NSString *)key;
 
 - (void)registerDefaults:(NSDictionary *)defaults;
+- (NSDictionary *)dictionaryRepresentation;
+- (NSArray *)volatileDomainNames;
+- (NSDictionary *)volatileDomainForName:(NSString *)name;
+- (void)setVolatileDomain:(NSDictionary *)domain forName:(NSString *)name;
+- (void)removeVolatileDomainForName:(NSString *)name;
 - (BOOL)synchronize;
 
 @end

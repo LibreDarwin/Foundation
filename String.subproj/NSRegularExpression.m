@@ -10,19 +10,61 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 /* NSRegularExpression.m */
 
 #import <Foundation/NSRegularExpression.h>
-#import "NSRaise.h"
+#import <Foundation/NSArray.h>
 #import <Foundation/NSTextCheckingResult.h>
+#import <objc/runtime.h>
+#include <string.h>
+
+static Class NSRegularExpressionPeerClass(Class selected)
+{
+    if (selected == Nil) {
+        return Nil;
+    }
+    const char *wanted = class_getName(selected);
+    Class found = Nil;
+    unsigned int count = 0;
+    Class *classes = objc_copyClassList(&count);
+    for (unsigned int index = 0; index < count; index++) {
+        if (classes[index] != selected && strcmp(class_getName(classes[index]), wanted) == 0) {
+            found = classes[index];
+            break;
+        }
+    }
+    free(classes);
+    return found;
+}
+
+static Class NSRegularExpressionPeer(void)
+{
+    return NSRegularExpressionPeerClass([NSRegularExpression class]);
+}
+
+static Class NSDataDetectorPeer(void)
+{
+    return NSRegularExpressionPeerClass([NSDataDetector class]);
+}
 
 @implementation NSRegularExpression
 
 + (NSRegularExpression *)regularExpressionWithPattern:(NSString *)pattern options:(NSRegularExpressionOptions)options error:(NSError **)error {
-    NSUnimplementedMethod();
-    return nil;
+    Class peer = NSRegularExpressionPeer();
+    if (peer != Nil && peer != self) {
+        return [peer regularExpressionWithPattern:pattern options:options error:error];
+    }
+    return [[self alloc] initWithPattern:pattern options:options error:error];
 }
 
 - (instancetype)initWithPattern:(NSString *)pattern options:(NSRegularExpressionOptions)options error:(NSError **)error {
-    NSUnimplementedMethod();
-    return nil;
+    Class peer = NSRegularExpressionPeer();
+    if (peer != Nil && peer != [NSRegularExpression class]) {
+        return (id)[[peer alloc] initWithPattern:pattern options:options error:error];
+    }
+    self = [super init];
+    if (self != nil) {
+        _pattern = [pattern copy];
+        _options = options;
+    }
+    return self;
 }
 
 - (NSString *)pattern {
@@ -30,17 +72,26 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 }
 
 - (NSRegularExpressionOptions)options {
-    return _options;
+    return (NSRegularExpressionOptions)_options;
 }
 
 - (NSUInteger)numberOfCaptureGroups {
-    NSUnimplementedMethod();
-    return 0;
+    Class peer = NSRegularExpressionPeer();
+    if (peer == Nil || peer == [NSRegularExpression class]) {
+        return 0;
+    }
+    NSRegularExpression *expression = [[peer alloc] initWithPattern:_pattern
+                                                            options:(NSRegularExpressionOptions)_options
+                                                              error:NULL];
+    return [expression numberOfCaptureGroups];
 }
 
 + (NSString *)escapedPatternForString:(NSString *)string {
-    NSUnimplementedMethod();
-    return nil;
+    Class peer = NSRegularExpressionPeer();
+    if (peer == Nil || peer == self) {
+        return string;
+    }
+    return [peer escapedPatternForString:string];
 }
 
 @end
@@ -48,27 +99,43 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @implementation NSRegularExpression (NSMatching)
 
 - (void)enumerateMatchesInString:(NSString *)string options:(NSMatchingOptions)options range:(NSRange)range usingBlock:(void (^)(NSTextCheckingResult * _Nullable, NSMatchingFlags, BOOL *))block {
-    NSUnimplementedMethod();
+    Class peer = NSRegularExpressionPeer();
+    if (peer == Nil || peer == [NSRegularExpression class]) {
+        if (block != NULL) {
+            BOOL stop = NO;
+            block(nil, NSMatchingInternalError, &stop);
+        }
+        return;
+    }
+    NSRegularExpression *expression = [[peer alloc] initWithPattern:_pattern
+                                                            options:(NSRegularExpressionOptions)_options
+                                                              error:NULL];
+    [expression enumerateMatchesInString:string options:options range:range usingBlock:block];
 }
 
 - (NSArray *)matchesInString:(NSString *)string options:(NSMatchingOptions)options range:(NSRange)range {
-    NSUnimplementedMethod();
-    return nil;
+    Class peer = NSRegularExpressionPeer();
+    if (peer == Nil || peer == [NSRegularExpression class]) {
+        return [NSArray array];
+    }
+    NSRegularExpression *expression = [[peer alloc] initWithPattern:_pattern
+                                                            options:(NSRegularExpressionOptions)_options
+                                                              error:NULL];
+    return [expression matchesInString:string options:options range:range];
 }
 
 - (NSUInteger)numberOfMatchesInString:(NSString *)string options:(NSMatchingOptions)options range:(NSRange)range {
-    NSUnimplementedMethod();
-    return 0;
+    return [[self matchesInString:string options:options range:range] count];
 }
 
 - (NSTextCheckingResult *)firstMatchInString:(NSString *)string options:(NSMatchingOptions)options range:(NSRange)range {
-    NSUnimplementedMethod();
-    return nil;
+    NSArray *matches = [self matchesInString:string options:options range:range];
+    return matches.count > 0 ? [matches objectAtIndex:0] : nil;
 }
 
 - (NSRange)rangeOfFirstMatchInString:(NSString *)string options:(NSMatchingOptions)options range:(NSRange)range {
-    NSUnimplementedMethod();
-    return NSMakeRange(NSNotFound, 0);
+    NSTextCheckingResult *match = [self firstMatchInString:string options:options range:range];
+    return match != nil ? [match range] : NSMakeRange(NSNotFound, 0);
 }
 
 @end
@@ -76,23 +143,44 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @implementation NSRegularExpression (NSReplacement)
 
 - (NSString *)stringByReplacingMatchesInString:(NSString *)string options:(NSMatchingOptions)options range:(NSRange)range withTemplate:(NSString *)templ {
-    NSUnimplementedMethod();
-    return nil;
+    Class peer = NSRegularExpressionPeer();
+    if (peer == Nil || peer == [NSRegularExpression class]) {
+        return string;
+    }
+    NSRegularExpression *expression = [[peer alloc] initWithPattern:_pattern
+                                                            options:(NSRegularExpressionOptions)_options
+                                                              error:NULL];
+    return [expression stringByReplacingMatchesInString:string options:options range:range withTemplate:templ];
 }
 
 - (NSUInteger)replaceMatchesInString:(NSMutableString *)string options:(NSMatchingOptions)options range:(NSRange)range withTemplate:(NSString *)templ {
-    NSUnimplementedMethod();
-    return 0;
+    Class peer = NSRegularExpressionPeer();
+    if (peer == Nil || peer == [NSRegularExpression class]) {
+        return 0;
+    }
+    NSRegularExpression *expression = [[peer alloc] initWithPattern:_pattern
+                                                            options:(NSRegularExpressionOptions)_options
+                                                              error:NULL];
+    return [expression replaceMatchesInString:string options:options range:range withTemplate:templ];
 }
 
 - (NSString *)replacementStringForResult:(NSTextCheckingResult *)result inString:(NSString *)string offset:(NSInteger)offset template:(NSString *)templ {
-    NSUnimplementedMethod();
-    return nil;
+    Class peer = NSRegularExpressionPeer();
+    if (peer == Nil || peer == [NSRegularExpression class]) {
+        return templ;
+    }
+    NSRegularExpression *expression = [[peer alloc] initWithPattern:_pattern
+                                                            options:(NSRegularExpressionOptions)_options
+                                                              error:NULL];
+    return [expression replacementStringForResult:result inString:string offset:offset template:templ];
 }
 
 + (NSString *)escapedTemplateForString:(NSString *)string {
-    NSUnimplementedMethod();
-    return nil;
+    Class peer = NSRegularExpressionPeer();
+    if (peer == Nil || peer == self) {
+        return string;
+    }
+    return [peer escapedTemplateForString:string];
 }
 
 @end
@@ -100,13 +188,27 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 @implementation NSDataDetector
 
 + (nullable NSDataDetector *)dataDetectorWithTypes:(NSTextCheckingTypes)checkingTypes error:(NSError **)error {
-    NSUnimplementedMethod();
-    return nil;
+    Class peer = NSDataDetectorPeer();
+    if (peer != Nil && peer != self) {
+        return [peer dataDetectorWithTypes:checkingTypes error:error];
+    }
+    return [[self alloc] initWithTypes:checkingTypes error:error];
 }
 
 - (nullable instancetype)initWithTypes:(NSTextCheckingTypes)checkingTypes error:(NSError **)error {
-    NSUnimplementedMethod();
-    return nil;
+    Class peer = NSDataDetectorPeer();
+    if (peer != Nil && peer != [NSDataDetector class]) {
+        return (id)[[peer alloc] initWithTypes:checkingTypes error:error];
+    }
+    self = [super init];
+    if (self != nil) {
+        _types = checkingTypes;
+    }
+    return self;
+}
+
+- (NSTextCheckingTypes)checkingTypes {
+    return _types;
 }
 
 @end

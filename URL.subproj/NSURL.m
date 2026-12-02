@@ -1008,11 +1008,35 @@ static NSString *_Nullable NSURLCFPropertyKeyForKey(NSString *key) {
     return YES;
 }
 
+- (BOOL)isFileReferenceURL {
+    if (!self.isFileURL) {
+        return NO;
+    }
+    return CFURLIsFileReferenceURL(NSURLBacking(self)) ? YES : NO;
+}
+
 - (nullable NSURL *)fileReferenceURL {
-    /* Apple's file reference URLs encode the volume id and file id as
-     * "file:///.file/id=<volume>.<inode>".  Building it needs the file id
-     * APIs, which this port does not carry yet; report "unsupported" the
-     * same way an unavailable resource value is reported. */
+    if (!self.isFileURL) {
+        return nil;
+    }
+    const char *path = self.fileSystemRepresentation;
+    if (path == NULL) {
+        return nil;
+    }
+    struct stat info;
+    if (stat(path, &info) != 0) {
+        return nil;
+    }
+    NSString *string = [NSString stringWithFormat:@"file:///.file/id=%llu.%llu",
+                        (unsigned long long)info.st_dev,
+                        (unsigned long long)info.st_ino];
+    return [NSURL URLWithString:string];
+}
+
+- (nullable NSURL *)filePathURL {
+    if (![self isFileReferenceURL]) {
+        return self;
+    }
     return nil;
 }
 
