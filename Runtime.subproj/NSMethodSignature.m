@@ -53,20 +53,74 @@ static BOOL MSSIsFloatType(const char *type) {
 
 static unsigned short MSSFlagsForType(const char *type, NSUInteger size) {
     const char *t = MSSSkipQualifiers(type);
+    unsigned short flags = 0;
 
-    if (t[0] == 'f' || t[0] == 'd' || t[0] == 'D')
-        return 0x0200;
-    if (t[0] == '@')
-        return 0x2000;
-    if (t[0] == '{' || t[0] == '(') {
-        unsigned short flags = 0x0400;
-        if (size > 16)
-            flags |= 0x0080; /* indirect (memory) return */
-        return flags;
+    if (type[0] == 'r')
+        flags |= 0x0010;
+
+    switch (t[0]) {
+    case '@':
+        flags |= (t[1] == '?') ? 0xa000 : 0x2000;
+        break;
+    case '#':
+        flags |= 0x2000;
+        break;
+    case '*':
+        flags |= 0x4000;
+        break;
+    case 'c':
+    case 's':
+    case 'i':
+    case 'l':
+    case 'q':
+        flags |= 0x0100;
+        break;
+    case 'f':
+    case 'd':
+    case 'D':
+        flags |= 0x0200;
+        break;
+    case '{':
+    case '(':
+        flags |= 0x0400;
+        break;
+    case '[':
+        flags |= 0x1800;
+        break;
+    default:
+        break;
     }
+    (void)size;
+    return flags;
+}
+
+static unsigned MSSField18ForType(const char *type, NSUInteger size) {
+    const char *t = MSSSkipQualifiers(type);
+
+    if (t[0] == 'v')
+        return 0;
     if (t[0] == '[')
-        return 0x0400;
-    return 0x0100;
+        return 0;
+    if (t[0] == '{' || t[0] == '(')
+        return (unsigned)(size * 2);
+    if (t[0] == 'f' || t[0] == 'd' || t[0] == 'D')
+        return 16;
+    return 8;
+}
+
+static unsigned char MSSField21ForType(const char *type, NSUInteger size) {
+    const char *t = MSSSkipQualifiers(type);
+
+    if (t[0] == 'v' || t[0] == '[' || t[0] == '{' || t[0] == '(')
+        return 0;
+    if (t[0] == 'f' || t[0] == 'd' || t[0] == 'D')
+        return (unsigned char)(size - 16);
+    return (unsigned char)(size - 8);
+}
+
+static unsigned char MSSField24ForType(const char *type) {
+    const char *t = MSSSkipQualifiers(type);
+    return (unsigned char)t[0];
 }
 
 static NSUInteger MSSAlignUp(NSUInteger value, NSUInteger align) {
@@ -151,8 +205,13 @@ static NSUInteger MSSAlignUp(NSUInteger value, NSUInteger align) {
     retInfo->subInfo = NULL;
     retInfo->forward = (count > 1) ? (NSMethodFrameArgInfo *)(block + infoOffsets[1]) : NULL;
     retInfo->size = (unsigned)sizes[0];
+    retInfo->field14 = 0;
+    retInfo->field18 = MSSField18ForType(types[0], sizes[0]);
     retInfo->offset = MSSIsFloatType(types[0]) ? NSFRAME_FP_BASE : 0;
+    retInfo->field20 = 0;
+    retInfo->field21 = MSSField21ForType(types[0], sizes[0]);
     retInfo->flags = MSSFlagsForType(types[0], sizes[0]);
+    retInfo->field24 = MSSField24ForType(types[0]);
     strcpy(retInfo->type, types[0]);
     desc->returnInfo = retInfo;
 
@@ -167,6 +226,8 @@ static NSUInteger MSSAlignUp(NSUInteger value, NSUInteger align) {
         ai->forward = (i + 1 < nArgs)
             ? (NSMethodFrameArgInfo *)(block + infoOffsets[typeIndex + 1]) : NULL;
         ai->size = (unsigned)sizes[typeIndex];
+        ai->field14 = 0;
+        ai->field18 = MSSField18ForType(types[typeIndex], sizes[typeIndex]);
 
         if (MSSIsFloatType(types[typeIndex])) {
             if (fp < 8) {
@@ -188,7 +249,10 @@ static NSUInteger MSSAlignUp(NSUInteger value, NSUInteger align) {
             }
         }
 
+        ai->field20 = 0;
+        ai->field21 = MSSField21ForType(types[typeIndex], sizes[typeIndex]);
         ai->flags = MSSFlagsForType(types[typeIndex], sizes[typeIndex]);
+        ai->field24 = MSSField24ForType(types[typeIndex]);
         strcpy(ai->type, types[typeIndex]);
 
         if (i == 0)
