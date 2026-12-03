@@ -42,6 +42,8 @@ NSErrorUserInfoKey const NSRecoveryAttempterErrorKey = @"NSRecoveryAttempter";
 NSErrorUserInfoKey const NSHelpAnchorErrorKey = @"NSHelpAnchor";
 NSErrorUserInfoKey const NSUnderlyingErrorKey = @"NSUnderlyingError";
 NSErrorUserInfoKey const NSMultipleUnderlyingErrorsKey = @"NSMultipleUnderlyingErrorsKey";
+NSErrorUserInfoKey const NSFilePathErrorKey = @"NSFilePath";
+NSErrorUserInfoKey const NSURLErrorKey = @"NSURL";
 
 @implementation NSError {
     NSString *_domain;

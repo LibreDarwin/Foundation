@@ -95,6 +95,11 @@ typedef NS_OPTIONS(NSUInteger, NSStringCompareOptions) {
 - (NSString *)substringWithRange:(NSRange)range;
 - (void)getCharacters:(unichar *)buffer range:(NSRange)range;
 - (const char *)UTF8String;
+- (unsigned long long)_cfTypeID;
+- (BOOL)getFileSystemRepresentation:(char *)buffer maxLength:(NSUInteger)maxLength;
+- (const char *)_fastCStringContents:(BOOL)nullTerminated;
+- (unsigned int)_fastestEncodingInCFStringEncoding;
+- (unsigned int)_smallestEncodingInCFStringEncoding;
 
 - (BOOL)getBytes:(void *)buffer
        maxLength:(NSUInteger)maxBufferCount

@@ -13,6 +13,7 @@
 #import <Foundation/NSObjCRuntime.h>
 
 @class NSEnumerator;
+@class NSString;
 @class NSSortDescriptor;
 
 typedef NS_OPTIONS(NSUInteger, NSBinarySearchingOptions) {
@@ -44,6 +45,7 @@ typedef NS_OPTIONS(NSUInteger, NSBinarySearchingOptions) {
 - (BOOL)containsObject:(id)object;
 - (BOOL)isEqualToArray:(NSArray<ObjectType> *)array;
 - (NSUInteger)hash;
+- (NSString *)componentsJoinedByString:(NSString *)separator;
 - (id)copyWithZone:(NSZone *)zone;
 - (id)mutableCopyWithZone:(NSZone *)zone;
 - (NSEnumerator *)objectEnumerator;

@@ -17,6 +17,7 @@
 #include <objc/runtime.h>
 #include <stdlib.h>
 #include <stdarg.h>
+#include <string.h>
 
 /* NSStringEncoding and CFStringEncoding are separate numbering schemes; only
  * the two encodings NSString.h declares are mapped. */
@@ -116,6 +117,14 @@ static Class NSStringLocalClass = Nil;
  * substring accessors and the replacing API derive from it and from
  * -(stringByReplacingOccurrencesOfString:withString:) rather than calling down
  * through a second layer of massaging. */
+ - (instancetype)init {
+     if (object_getClass(self) != NSStringLocalClass) {
+         return self;
+     }
+     CFStringRef result = CFStringCreateWithCString(kCFAllocatorDefault, "", kCFStringEncodingUTF8);
+     return NSSTRING_INITIALIZED(result);
+ }
+
  - (instancetype)initWithFormat:(NSString *)format, ... {
      va_list args;
      va_start(args, format);
@@ -444,18 +453,84 @@ static Class NSStringLocalClass = Nil;
     return CFStringGetCharacterAtIndex((CFStringRef)self, (CFIndex)index);
 }
 
+static BOOL
+__NSStringIsCFString(id object)
+{
+    if (object == nil) {
+        return NO;
+    }
+    for (Class cls = object_getClass(object); cls != Nil; cls = class_getSuperclass(cls)) {
+        if (cls == NSStringLocalClass) {
+            return NO;
+        }
+    }
+    return CFGetTypeID((__bridge CFTypeRef)object) == CFStringGetTypeID();
+}
+
+- (unsigned long long)_cfTypeID {
+    return CFStringGetTypeID();
+}
+
+- (unsigned int)_fastestEncodingInCFStringEncoding {
+    return kCFStringEncodingUTF8;
+}
+
+- (unsigned int)_smallestEncodingInCFStringEncoding {
+    return kCFStringEncodingUTF8;
+}
+
+- (const char *)_fastCStringContents:(BOOL)nullTerminated {
+    (void)nullTerminated;
+    return [self UTF8String];
+}
+
+- (BOOL)getFileSystemRepresentation:(char *)buffer maxLength:(NSUInteger)maxLength {
+    const char *utf8 = [self UTF8String];
+    if (utf8 == NULL || buffer == NULL) {
+        return NO;
+    }
+    size_t length = strlen(utf8);
+    if (length >= maxLength) {
+        return NO;
+    }
+    memcpy(buffer, utf8, length + 1);
+    return YES;
+}
+
 - (const char *)UTF8String {
-    const char *ptr = CFStringGetCStringPtr((CFStringRef)self, kCFStringEncodingUTF8);
+    CFStringRef cfString = (__bridge CFStringRef)self;
+    BOOL ownsCFString = NO;
+
+    if (!__NSStringIsCFString(self)) {
+        NSUInteger length = [self length];
+        unichar *characters = length == 0 ? NULL : malloc(length * sizeof(unichar));
+        if (length != 0 && characters == NULL) {
+            return NULL;
+        }
+        [self getCharacters:characters range:NSMakeRange(0, length)];
+        cfString = CFStringCreateWithCharacters(kCFAllocatorDefault, characters, (CFIndex)length);
+        free(characters);
+        if (cfString == NULL) {
+            return NULL;
+        }
+        ownsCFString = YES;
+    }
+
+    const char *ptr = ownsCFString ? NULL : CFStringGetCStringPtr(cfString, kCFStringEncodingUTF8);
     if (ptr != NULL) {
         return ptr;
     }
     /* Fall back to rendering into a buffer that lives as long as the
      * string, keyed by selector so repeated calls replace the old one. */
-    CFIndex length = CFStringGetLength((CFStringRef)self);
+    CFIndex length = CFStringGetLength(cfString);
     CFIndex maxSize = CFStringGetMaximumSizeForEncoding(length, kCFStringEncodingUTF8);
     char *buffer = malloc((size_t)maxSize + 1);
-    if (buffer == NULL ||
-        !CFStringGetCString((CFStringRef)self, buffer, maxSize + 1, kCFStringEncodingUTF8)) {
+    BOOL converted = buffer != NULL &&
+        CFStringGetCString(cfString, buffer, maxSize + 1, kCFStringEncodingUTF8);
+    if (ownsCFString) {
+        CFRelease(cfString);
+    }
+    if (!converted) {
         free(buffer);
         return NULL;
     }
@@ -520,6 +595,14 @@ static Class NSMutableStringLocalClass = Nil;
         __NSStringRaiseNil(@"setString:");
     }
     CFStringReplaceAll((CFMutableStringRef)self, (CFStringRef)string);
+}
+
+- (instancetype)init {
+    if (object_getClass(self) != NSMutableStringLocalClass) {
+        return self;
+    }
+    CFMutableStringRef result = CFStringCreateMutable(kCFAllocatorDefault, 0);
+    return NSSTRING_INITIALIZED(result);
 }
 
 - (nullable instancetype)initWithCapacity:(NSUInteger)capacity {

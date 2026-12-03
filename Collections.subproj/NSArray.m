@@ -8,6 +8,7 @@
 
 #import <Foundation/NSArray.h>
 #import "NSEnumerator_array.h"
+#import <Foundation/NSString.h>
 #import <Foundation/NSSortDescriptor.h>
 #import <Foundation/NSSet.h>
 #import <Foundation/NSCoder.h>
@@ -224,6 +225,22 @@ static Class NSArrayLocalClass = Nil;
 
 - (NSUInteger)hash {
     return (NSUInteger)CFHash(NSARRAY_CF(CFTypeRef, self));
+}
+
+- (NSString *)componentsJoinedByString:(NSString *)separator {
+    NSUInteger count = [self count];
+    if (count == 0) {
+        return @"";
+    }
+    NSMutableString *result = [NSMutableString string];
+    NSString *joiner = separator != nil ? separator : @"";
+    for (NSUInteger index = 0; index < count; index++) {
+        if (index != 0) {
+            [result appendString:joiner];
+        }
+        [result appendString:[[self objectAtIndex:index] description]];
+    }
+    return result;
 }
 
 - (id)copyWithZone:(NSZone *)zone {

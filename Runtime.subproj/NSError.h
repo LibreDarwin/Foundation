@@ -37,6 +37,8 @@ FOUNDATION_EXPORT NSErrorUserInfoKey const NSRecoveryAttempterErrorKey;
 FOUNDATION_EXPORT NSErrorUserInfoKey const NSHelpAnchorErrorKey;
 FOUNDATION_EXPORT NSErrorUserInfoKey const NSUnderlyingErrorKey;
 FOUNDATION_EXPORT NSErrorUserInfoKey const NSMultipleUnderlyingErrorsKey;
+FOUNDATION_EXPORT NSErrorUserInfoKey const NSFilePathErrorKey;
+FOUNDATION_EXPORT NSErrorUserInfoKey const NSURLErrorKey;
 
 @interface NSError : NSObject <NSCopying, NSSecureCoding>
 
