@@ -57,6 +57,27 @@ typedef void NSUncaughtExceptionHandler(NSException *exception);
 FOUNDATION_EXPORT NSUncaughtExceptionHandler *NSGetUncaughtExceptionHandler(void);
 FOUNDATION_EXPORT void NSSetUncaughtExceptionHandler(NSUncaughtExceptionHandler *handler);
 
+FOUNDATION_EXPORT NSString * const NSAssertionHandlerKey;
+
+@interface NSAssertionHandler : NSObject
+
+@property (class, readonly, strong) NSAssertionHandler *currentHandler;
+
+- (void)handleFailureInMethod:(SEL)selector
+                       object:(id)object
+                         file:(NSString *)fileName
+                   lineNumber:(NSInteger)line
+                  description:(NSString *)format, ...
+    __attribute__((format(__NSString__, 5, 6)));
+
+- (void)handleFailureInFunction:(NSString *)functionName
+                           file:(NSString *)fileName
+                     lineNumber:(NSInteger)line
+                    description:(NSString *)format, ...
+    __attribute__((format(__NSString__, 4, 5)));
+
+@end
+
 FOUNDATION_EXPORT void NSAssertionFailure(const char *function, const char *file,
                                           int line, NSString *format, ...)
     __attribute__((format(__NSString__, 4, 5)));

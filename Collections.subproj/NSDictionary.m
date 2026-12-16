@@ -14,6 +14,7 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSCoder.h>
 #import <Foundation/NSArray.h>
+#import <Foundation/NSEnumerator.h>
 #include <CoreFoundation/CFDictionary.h>
 #include <CoreFoundation/CFPropertyList.h>
 #include <CoreFoundation/CFURL.h>
@@ -111,6 +112,37 @@ static CFPropertyListRef pd_plist_from_path(CFStringRef path) {
 
 static Class NSDictionaryLocalClass = Nil;
 
+static BOOL
+__NSDictionaryIsCFDictionary(id object)
+{
+    if (object == nil) {
+        return NO;
+    }
+    for (Class cls = object_getClass(object); cls != Nil; cls = class_getSuperclass(cls)) {
+        if (cls == NSDictionaryLocalClass) {
+            return NO;
+        }
+    }
+    return CFGetTypeID((__bridge CFTypeRef)object) == CFDictionaryGetTypeID();
+}
+
+static NSDictionary *
+__NSDictionaryCreateImmutableCopy(id dictionary)
+{
+    if (__NSDictionaryIsCFDictionary(dictionary)) {
+        return NSDICT_ID(CFDictionaryCreateCopy(kCFAllocatorDefault,
+            NSDICT_CF(CFDictionaryRef, dictionary)));
+    }
+
+    NSMutableDictionary *copy = [NSMutableDictionary dictionaryWithCapacity:[dictionary count]];
+    NSEnumerator *enumerator = [dictionary keyEnumerator];
+    for (id key = [enumerator nextObject]; key != nil; key = [enumerator nextObject]) {
+        [copy setObject:[dictionary objectForKey:key] forKey:key];
+    }
+    return NSDICT_ID(CFDictionaryCreateCopy(kCFAllocatorDefault,
+        NSDICT_CF(CFDictionaryRef, copy)));
+}
+
 @implementation NSDictionary
 
 + (void)load {
@@ -123,6 +155,13 @@ static Class NSDictionaryLocalClass = Nil;
  * returns this class and the override is a no-op.  See NSString.m. */
 + (Class)class {
     return self == NSDictionaryLocalClass ? objc_getClass("NSDictionary") : self;
+}
+
+- (BOOL)isKindOfClass:(Class)aClass {
+    if (aClass == objc_getClass("NSDictionary")) {
+        return YES;
+    }
+    return [super isKindOfClass:aClass];
 }
 
 + (instancetype)dictionary {
@@ -186,9 +225,19 @@ static Class NSDictionaryLocalClass = Nil;
 }
 
 - (instancetype)init {
+    if (object_getClass(self) != NSDictionaryLocalClass) {
+        return self;
+    }
     return NSDICT_ID(CFDictionaryCreate(kCFAllocatorDefault, NULL, NULL, 0,
                                         &kCFTypeDictionaryKeyCallBacks,
                                         &kCFTypeDictionaryValueCallBacks));
+}
+
+- (instancetype)initWithDictionary:(NSDictionary *)otherDictionary {
+    if (otherDictionary == nil) {
+        return [self init];
+    }
+    return __NSDictionaryCreateImmutableCopy(otherDictionary);
 }
 
 /* A dictionary is written as two parallel lists, keys then objects, so the
@@ -332,16 +381,45 @@ static Class NSDictionaryLocalClass = Nil;
 
 - (id)copyWithZone:(NSZone *)zone {
     (void)zone;
-    return NSDICT_ID(CFDictionaryCreateCopy(kCFAllocatorDefault, NSDICT_CF(CFDictionaryRef, self)));
+    return __NSDictionaryCreateImmutableCopy(self);
 }
 
 - (id)mutableCopyWithZone:(NSZone *)zone {
     (void)zone;
-    return NSDICT_ID(CFDictionaryCreateMutableCopy(kCFAllocatorDefault, 0,
-                                                    NSDICT_CF(CFDictionaryRef, self)));
+    if (__NSDictionaryIsCFDictionary(self)) {
+        return NSDICT_ID(CFDictionaryCreateMutableCopy(kCFAllocatorDefault, 0,
+                                                        NSDICT_CF(CFDictionaryRef, self)));
+    }
+    NSMutableDictionary *copy = [NSMutableDictionary dictionaryWithCapacity:[self count]];
+    NSEnumerator *enumerator = [self keyEnumerator];
+    for (id key = [enumerator nextObject]; key != nil; key = [enumerator nextObject]) {
+        [copy setObject:[self objectForKey:key] forKey:key];
+    }
+    return copy;
+}
+
+- (NSEnumerator *)keyEnumerator {
+    return [[self allKeys] objectEnumerator];
+}
+
+- (NSEnumerator *)objectEnumerator {
+    NSArray *keys = [self allKeys];
+    NSMutableArray *values = [NSMutableArray arrayWithCapacity:[keys count]];
+    for (id key in keys) {
+        [values addObject:[self objectForKey:key]];
+    }
+    return [values objectEnumerator];
 }
 
 - (NSArray *)allKeys {
+    if (!__NSDictionaryIsCFDictionary(self)) {
+        NSMutableArray *keys = [NSMutableArray arrayWithCapacity:[self count]];
+        NSEnumerator *enumerator = [self keyEnumerator];
+        for (id key = [enumerator nextObject]; key != nil; key = [enumerator nextObject]) {
+            [keys addObject:key];
+        }
+        return keys;
+    }
     CFIndex n = CFDictionaryGetCount(NSDICT_CF(CFDictionaryRef, self));
     const void **keys = malloc(sizeof(void *) * (size_t)(n > 0 ? n : 1));
     if (keys == NULL) {
@@ -411,6 +489,14 @@ static Class NSMutableDictionaryLocalClass = Nil;
     return self == NSMutableDictionaryLocalClass ? objc_getClass("NSMutableDictionary") : self;
 }
 
+- (BOOL)isKindOfClass:(Class)aClass {
+    if (aClass == objc_getClass("NSDictionary") ||
+        aClass == objc_getClass("NSMutableDictionary")) {
+        return YES;
+    }
+    return [super isKindOfClass:aClass];
+}
+
 + (instancetype)dictionary {
     return [self dictionaryWithCapacity:0];
 }
@@ -477,10 +563,37 @@ static Class NSMutableDictionaryLocalClass = Nil;
 }
 
 - (instancetype)init {
+    if (object_getClass(self) != NSMutableDictionaryLocalClass) {
+        return self;
+    }
     return [self initWithCapacity:0];
 }
 
+- (instancetype)initWithObjectsAndKeys:(id)firstObject, ... {
+    self = [self initWithCapacity:0];
+    if (self != nil) {
+        va_list args;
+        va_start(args, firstObject);
+        id object = firstObject;
+        while (object != nil) {
+            id key = va_arg(args, id);
+            if (key == nil) {
+                va_end(args);
+                [NSException raise:NSInvalidArgumentException
+                            format:@"initWithObjectsAndKeys: second object of each key/value pair must be non-nil"];
+            }
+            [self setObject:object forKey:key];
+            object = va_arg(args, id);
+        }
+        va_end(args);
+    }
+    return self;
+}
+
 - (instancetype)initWithCapacity:(NSUInteger)capacity {
+    if (object_getClass(self) != NSMutableDictionaryLocalClass) {
+        return self;
+    }
     return NSDICT_ID(CFDictionaryCreateMutable(kCFAllocatorDefault, (CFIndex)capacity,
                                                &kCFTypeDictionaryKeyCallBacks,
                                                &kCFTypeDictionaryValueCallBacks));

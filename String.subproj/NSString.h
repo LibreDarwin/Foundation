@@ -15,6 +15,7 @@
 @class NSData;
 @class NSCharacterSet;
 @class NSArray;
+@class NSError;
 
 typedef unsigned short unichar;
 
@@ -76,6 +77,9 @@ typedef NS_OPTIONS(NSUInteger, NSStringCompareOptions) {
 + (instancetype)stringWithCharacters:(const unichar *)characters length:(NSUInteger)length;
 + (instancetype)stringWithFormat:(NSString *)format, ... NS_FORMAT_FUNCTION(1,2);
 + (instancetype)stringWithString:(NSString *)string;
++ (nullable instancetype)stringWithContentsOfFile:(NSString *)path
+                                         encoding:(NSStringEncoding)encoding
+                                            error:(NSError **)error;
 
 - (instancetype)initWithString:(NSString *)string;
 - (instancetype)initWithUTF8String:(const char *)utf8String;
@@ -85,6 +89,9 @@ typedef NS_OPTIONS(NSUInteger, NSStringCompareOptions) {
                        length:(NSUInteger)length
                      encoding:(NSStringEncoding)encoding;
 - (instancetype)initWithData:(NSData *)data encoding:(NSStringEncoding)encoding;
+- (nullable instancetype)initWithContentsOfFile:(NSString *)path
+                                       encoding:(NSStringEncoding)encoding
+                                          error:(NSError **)error;
 
 - (NSData *)dataUsingEncoding:(NSStringEncoding)encoding;
 - (NSData *)dataUsingEncoding:(NSStringEncoding)encoding

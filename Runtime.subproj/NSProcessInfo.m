@@ -15,6 +15,7 @@
 #include <sys/sysctl.h>
 #include <unistd.h>
 #include <string.h>
+#include <sys/time.h>
 
 @implementation NSProcessInfo
 
@@ -148,6 +149,15 @@ static NSString *_operatingSystemBuildVersion(void) {
     return [NSString stringWithFormat:@"Version %ld.%ld.%ld (Build %@)",
             (long)version.majorVersion, (long)version.minorVersion,
             (long)version.patchVersion, build];
+}
+
+- (NSString *)globallyUniqueString {
+    static unsigned long counter = 0;
+    struct timeval now = {0, 0};
+    gettimeofday(&now, NULL);
+    unsigned long sequence = __sync_add_and_fetch(&counter, 1);
+    return [NSString stringWithFormat:@"%@-%d-%ld%06d-%lu",
+            [self hostName], getpid(), (long)now.tv_sec, (int)now.tv_usec, sequence];
 }
 
 - (BOOL)isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion)version {

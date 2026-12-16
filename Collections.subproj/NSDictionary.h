@@ -37,7 +37,11 @@
                                                error:(NSError **)error;
 + (nullable instancetype)dictionaryWithContentsOfFile:(NSString *)path;
 
+- (instancetype)initWithDictionary:(NSDictionary *)otherDictionary;
+
 - (NSUInteger)count;
+- (NSEnumerator *)keyEnumerator;
+- (NSEnumerator *)objectEnumerator;
 - (nullable id)objectForKey:(id)key;
 - (nullable id)objectForKeyedSubscript:(id)key;
 - (nullable id)valueForKey:(NSString *)key;
@@ -62,6 +66,7 @@
 + (instancetype)dictionaryWithObjectsAndKeys:(ObjectType)firstObject, ... NS_REQUIRES_NIL_TERMINATION;
 
 - (instancetype)initWithCapacity:(NSUInteger)capacity;
+- (instancetype)initWithObjectsAndKeys:(ObjectType)firstObject, ... NS_REQUIRES_NIL_TERMINATION;
 - (instancetype)initWithDictionary:(NSDictionary *)otherDictionary;
 - (instancetype)initWithDictionary:(NSDictionary *)otherDictionary copyItems:(BOOL)flag;
 - (void)setObject:(id)object forKey:(id)key;

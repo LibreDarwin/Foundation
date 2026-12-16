@@ -13,6 +13,7 @@
 #import <Foundation/NSString.h>
 #include <string.h>
 #include <execinfo.h>
+#include <objc/runtime.h>
 #include <stdlib.h>
 
 NSExceptionName const NSGenericException = @"NSGenericException";
@@ -24,6 +25,7 @@ NSExceptionName const NSObjectNotAvailableException = @"NSObjectNotAvailableExce
 NSExceptionName const NSDestinationInvalidException = @"NSDestinationInvalidException";
 NSExceptionName const NSInvalidArchiveOperationException = @"NSInvalidArchiveOperationException";
 NSExceptionName const NSInvalidUnarchiveOperationException = @"NSInvalidUnarchiveOperationException";
+NSString * const NSAssertionHandlerKey = @"NSAssertionHandler";
 
 static NSUncaughtExceptionHandler *_uncaughtHandler = NULL;
 
@@ -94,6 +96,15 @@ void NSSetUncaughtExceptionHandler(NSUncaughtExceptionHandler *handler) {
     }
     if (_uncaughtHandler != NULL) {
         _uncaughtHandler(self);
+    }
+    /* Keep the thrown object identity stable (Foundation behavior-gate), but
+     * anchor @catch(NSException*) in this image so clients can link the EH
+     * type to Foundation instead of CoreFoundation. */
+    @try {
+        void *p = self;
+        (void)p;
+    } @catch (NSException *caught) {
+        (void)caught;
     }
     @throw self;
 }
@@ -184,3 +195,55 @@ void NSAssertionFailure(const char *function, const char *file, int line,
                              reason:final
                            userInfo:nil] raise];
 }
+
+@implementation NSAssertionHandler
+
++ (NSAssertionHandler *)currentHandler {
+    static NSAssertionHandler *handler = nil;
+    if (handler == nil) {
+        handler = [[self alloc] init];
+    }
+    return handler;
+}
+
+- (void)handleFailureInMethod:(SEL)selector
+                       object:(id)object
+                         file:(NSString *)fileName
+                   lineNumber:(NSInteger)line
+                  description:(NSString *)format, ... {
+    (void)object;
+    va_list args;
+    va_start(args, format);
+    NSString *description = [[[NSString alloc] initWithFormat:(format != nil ? format : @"")
+                                                   arguments:args] autorelease];
+    va_end(args);
+    NSString *reason = [[[NSString alloc] initWithFormat:
+        @"*** Assertion failure in %@, %@:%ld\n%@",
+        NSStringFromSelector(selector), fileName, (long)line, description] autorelease];
+    [[NSException exceptionWithName:NSInternalInconsistencyException
+                             reason:reason
+                           userInfo:[NSDictionary dictionaryWithObject:description
+                                                                forKey:NSAssertionHandlerKey]]
+        raise];
+}
+
+- (void)handleFailureInFunction:(NSString *)functionName
+                           file:(NSString *)fileName
+                     lineNumber:(NSInteger)line
+                    description:(NSString *)format, ... {
+    va_list args;
+    va_start(args, format);
+    NSString *description = [[[NSString alloc] initWithFormat:(format != nil ? format : @"")
+                                                   arguments:args] autorelease];
+    va_end(args);
+    NSString *reason = [[[NSString alloc] initWithFormat:
+        @"*** Assertion failure in %@, %@:%ld\n%@",
+        functionName, fileName, (long)line, description] autorelease];
+    [[NSException exceptionWithName:NSInternalInconsistencyException
+                             reason:reason
+                           userInfo:[NSDictionary dictionaryWithObject:description
+                                                                forKey:NSAssertionHandlerKey]]
+        raise];
+}
+
+@end

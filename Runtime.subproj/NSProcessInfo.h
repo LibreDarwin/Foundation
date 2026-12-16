@@ -57,6 +57,7 @@ typedef struct {
 @property (readonly) unsigned long long physicalMemory;
 @property (readonly) NSOperatingSystemVersion operatingSystemVersion;
 @property (readonly, copy) NSString *operatingSystemVersionString;
+@property (readonly, copy) NSString *globallyUniqueString;
 
 - (BOOL)isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion)version;
 - (void)disableSuddenTermination;

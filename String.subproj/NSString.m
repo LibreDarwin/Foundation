@@ -220,6 +220,12 @@ static Class NSStringLocalClass = Nil;
     return [[self alloc] initWithUTF8String:utf8String];
 }
 
++ (nullable instancetype)stringWithContentsOfFile:(NSString *)path
+                                         encoding:(NSStringEncoding)encoding
+                                            error:(NSError **)error {
+    return [[self alloc] initWithContentsOfFile:path encoding:encoding error:error];
+}
+
 + (instancetype)stringWithString:(NSString *)string {
     return [[self alloc] initWithString:string];
 }
@@ -259,6 +265,16 @@ static Class NSStringLocalClass = Nil;
                                                  __NSStringCFEncoding(encoding),
                                                  false);
     return NSSTRING_INITIALIZED(result);
+}
+
+- (instancetype)initWithContentsOfFile:(NSString *)path
+                               encoding:(NSStringEncoding)encoding
+                                  error:(NSError **)error {
+    NSData *data = [NSData dataWithContentsOfFile:path options:0 error:error];
+    if (data == nil) {
+        return nil;
+    }
+    return [self initWithData:data encoding:encoding];
 }
 
 - (instancetype)initWithData:(NSData *)data encoding:(NSStringEncoding)encoding {

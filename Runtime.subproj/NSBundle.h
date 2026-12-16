@@ -28,6 +28,9 @@
 - (NSString *)resourcePath;
 - (NSDictionary *)infoDictionary;
 - (id)objectForInfoDictionaryKey:(NSString *)key;
+- (NSString *)localizedStringForKey:(NSString *)key
+                              value:(NSString *)value
+                              table:(NSString *)tableName;
 
 - (NSString *)pathForResource:(NSString *)name ofType:(NSString *)extension;
 - (NSString *)pathForResource:(NSString *)name

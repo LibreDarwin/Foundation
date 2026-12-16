@@ -17,9 +17,11 @@
 #import <Foundation/NSString.h>
 #import <Foundation/NSCoder.h>
 #import <Foundation/NSData.h>
+#import <Foundation/NSException.h>
 
 #include <stdlib.h>
 #include <string.h>
+#include <objc/runtime.h>
 
 /* ---- static helpers over the sorted, disjoint range array ---- */
 
@@ -156,8 +158,26 @@ static void NSISEnumerateRanges(NSRange *ranges, NSUInteger length, NSRange wind
 
 /* ---- NSIndexSet ---- */
 
+static Class NSIndexSetLocalClass = Nil;
+
 @implementation NSIndexSet {
 }
+
++ (void)load {
+    NSIndexSetLocalClass = self;
+}
+
++ (Class)class {
+    return self == NSIndexSetLocalClass ? objc_getClass("NSIndexSet") : self;
+}
+
+- (BOOL)isKindOfClass:(Class)aClass {
+    if (aClass == objc_getClass("NSIndexSet")) {
+        return YES;
+    }
+    return [super isKindOfClass:aClass];
+}
+
 - (void)dealloc {
     free(_ranges);
 }
@@ -247,12 +267,25 @@ static void NSISEnumerateRanges(NSRange *ranges, NSUInteger length, NSRange wind
     return result ^ self.count;
 }
 
+- (NSUInteger)rangeCount {
+    return _length;
+}
+
 - (NSUInteger)count {
     NSUInteger result = 0;
     for (NSUInteger i = 0; i < _length; i++) {
         result += _ranges[i].length;
     }
     return result;
+}
+
+- (NSRange)rangeAtIndex:(NSUInteger)index {
+    if (index >= _length) {
+        [NSException raise:NSRangeException
+                    format:@"*** -[NSIndexSet rangeAtIndex:]: index (%lu) beyond bounds (%lu)",
+                           (unsigned long)index, (unsigned long)_length];
+    }
+    return _ranges[index];
 }
 
 - (NSUInteger)firstIndex {

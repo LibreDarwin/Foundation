@@ -101,6 +101,16 @@
     return value == NULL ? nil : (__bridge id)value;
 }
 
+- (NSString *)localizedStringForKey:(NSString *)key
+                              value:(NSString *)value
+                              table:(NSString *)tableName {
+    CFStringRef localized = CFBundleCopyLocalizedString(_bundle,
+                                                        (CFStringRef)key,
+                                                        (CFStringRef)value,
+                                                        (CFStringRef)tableName);
+    return localized == NULL ? nil : (NSString *)localized;
+}
+
 - (NSString *)pathForResource:(NSString *)name ofType:(NSString *)extension {
     return [self pathForResource:name ofType:extension inDirectory:nil];
 }

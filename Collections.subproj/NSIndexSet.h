@@ -39,6 +39,8 @@
 - (NSUInteger)hash;
 
 @property (readonly) NSUInteger count;
+@property (readonly) NSUInteger rangeCount;
+- (NSRange)rangeAtIndex:(NSUInteger)index;
 @property (readonly) NSUInteger firstIndex;
 @property (readonly) NSUInteger lastIndex;
 
